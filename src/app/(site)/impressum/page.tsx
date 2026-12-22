@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getDb } from "@/lib/db";
+import { OWNER } from "@/lib/legal";
 import { getSettings } from "@/lib/settings";
 import { LegalDraftNotice } from "@/components/site/LegalDraftNotice";
 
@@ -7,6 +8,7 @@ export const metadata: Metadata = { title: "Impressum", robots: { index: true, f
 
 export default async function ImpressumPage() {
   const s = await getSettings(await getDb());
+  const email = s.email ?? OWNER.email;
   return (
     <article className="container-page max-w-3xl pt-14 md:pt-20">
       <h1 className="display text-4xl">Impressum</h1>
@@ -17,7 +19,7 @@ export default async function ImpressumPage() {
           <p className="mt-2">
             {s.name}
             <br />
-            [Vor- und Nachname des Inhabers]
+            Inhaber: {OWNER.name}
             <br />
             {s.street}
             <br />
@@ -27,18 +29,24 @@ export default async function ImpressumPage() {
         <section>
           <h2 className="text-lg font-bold text-fg">Kontakt</h2>
           <p className="mt-2">
-            Telefon: {s.phone}
+            Telefon:{" "}
+            <a href={`tel:${s.phone.replace(/[^\d+]/g, "")}`} className="text-blue-soft hover:underline">
+              {s.phone}
+            </a>
             <br />
-            E-Mail: {s.email ?? "[E-Mail-Adresse ergänzen]"}
+            E-Mail:{" "}
+            <a href={`mailto:${email}`} className="break-all text-blue-soft hover:underline">
+              {email}
+            </a>
           </p>
         </section>
         <section>
-          <h2 className="text-lg font-bold text-fg">Umsatzsteuer-ID</h2>
-          <p className="mt-2">[Umsatzsteuer-Identifikationsnummer gemäß § 27a UStG, falls vorhanden]</p>
-        </section>
-        <section>
           <h2 className="text-lg font-bold text-fg">Berufsrechtliche Angaben</h2>
-          <p className="mt-2">[Handwerkskammer, Eintragung in die Handwerksrolle, Berufsbezeichnung – vom Inhaber zu ergänzen]</p>
+          <p className="mt-2">
+            Berufsbezeichnung: {OWNER.title}
+            <br />
+            Zuständige Kammer: {OWNER.chamber}
+          </p>
         </section>
       </div>
     </article>
