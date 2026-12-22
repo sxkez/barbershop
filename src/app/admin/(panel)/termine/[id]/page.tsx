@@ -69,9 +69,13 @@ export default async function BookingDetail({ params, searchParams }: Props) {
               <a href={telHref(b.contactPhone)} className="btn btn-ghost btn-sm">
                 <Phone className="size-4" aria-hidden /> {b.contactPhone}
               </a>
-              <a href={`mailto:${b.contactEmail}`} className="btn btn-ghost btn-sm">
-                <Mail className="size-4" aria-hidden /> {b.contactEmail}
-              </a>
+              {b.contactEmail ? (
+                <a href={`mailto:${b.contactEmail}`} className="btn btn-ghost btn-sm">
+                  <Mail className="size-4" aria-hidden /> {b.contactEmail}
+                </a>
+              ) : (
+                <span className="self-center text-sm text-muted">Keine E-Mail – bitte telefonisch informieren</span>
+              )}
             </div>
           </Panel>
           <Panel title="Verlauf">
@@ -106,9 +110,11 @@ export default async function BookingDetail({ params, searchParams }: Props) {
                   Stornieren – Grund (intern)
                 </label>
                 <input id="reason" name="reason" className="field" placeholder="z. B. Krankheit" />
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="notify" defaultChecked className="size-4 accent-blue" /> Kunde per E-Mail informieren
-                </label>
+                {b.contactEmail && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="notify" defaultChecked className="size-4 accent-blue" /> Kunde per E-Mail informieren
+                  </label>
+                )}
                 <button className="btn btn-danger btn-sm">Termin stornieren</button>
               </form>
             )}
@@ -132,15 +138,17 @@ export default async function BookingDetail({ params, searchParams }: Props) {
                     <input id="time" type="time" name="time" step={300} defaultValue={b.localTime} className="field" required />
                   </div>
                 </div>
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="notify" defaultChecked className="size-4 accent-blue" /> Kunde per E-Mail informieren
-                </label>
+                {b.contactEmail && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="notify" defaultChecked className="size-4 accent-blue" /> Kunde per E-Mail informieren
+                  </label>
+                )}
                 <button className="btn btn-primary btn-sm">Verschieben</button>
                 <p className="text-xs text-muted">Überschneidungen mit anderen Terminen werden von der Datenbank verhindert.</p>
               </form>
             </Panel>
           )}
-          {b.status === "confirmed" && (
+          {b.status === "confirmed" && b.contactEmail && (
             <form action={resendConfirmationAction}>
               <input type="hidden" name="id" value={b.id} />
               <button className="btn btn-ghost btn-sm w-full">

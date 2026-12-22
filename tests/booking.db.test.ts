@@ -202,3 +202,32 @@ describe("booking for someone else", () => {
     expect(toGuest(bookingRequestSchema.parse({ ...base, bookingFor: "other", guestName: " Max " }))).toEqual({ type: "other", name: "Max" });
   });
 });
+
+describe("phone bookings", () => {
+  const phoneBooking = (time: string, over = {}) =>
+    createBooking(
+      db,
+      { ...bookingInput(classic, "2027-02-02", time), fullName: "Anrufer Eins", phone: "0170 1234567", email: null, ...over },
+      { now: NOW, source: "admin", skipWindowChecks: true },
+    );
+
+  it("works without e-mail and recognises the same caller by name and number", async () => {
+    const a = await phoneBooking("10:00");
+    const b = await phoneBooking("10:30", { phone: "+49 170 1234567" });
+    const other = await phoneBooking("11:00", { fullName: "Anrufer Zwei" });
+    expect(a.booking.contactEmail).toBeNull();
+    expect(b.booking.customerId).toBe(a.booking.customerId);
+    expect(other.booking.customerId).not.toBe(a.booking.customerId);
+  });
+
+  it("blocks the slot for online customers", async () => {
+    await phoneBooking("14:00");
+    const { slots } = await getDaySlots(db, { serviceId: classic, date: "2027-02-02", now: NOW });
+    expect(slots.map((s) => s.time)).not.toContain("14:00");
+  });
+
+  it("online bookings still require an e-mail", () => {
+    const res = bookingRequestSchema.safeParse({ ...bookingInput(classic, "2027-02-02", "15:00", { email: "" }), privacy: true, startedAt: 1 });
+    expect(fieldErrors(res.error!)).toHaveProperty("email");
+  });
+});

@@ -60,7 +60,8 @@ export type BookingView = {
   barberName: string;
   customerId: string;
   contactName: string;
-  contactEmail: string;
+  /** null for phone bookings without an e-mail address */
+  contactEmail: string | null;
   contactPhone: string;
   /** null = the contact person is the one coming in */
   guest: BookingGuest | null;
@@ -195,7 +196,7 @@ export function mapBooking(r: Record<string, unknown>, tz = "Europe/Berlin"): Bo
     barberName: (r.barber_name as string) ?? "",
     customerId: r.customer_id as string,
     contactName: r.contact_name as string,
-    contactEmail: r.contact_email as string,
+    contactEmail: (r.contact_email as string) ?? null,
     contactPhone: r.contact_phone as string,
     guest: r.guest_name ? { type: r.guest_type as BookingGuest["type"], name: r.guest_name as string } : null,
     notes: (r.notes as string) ?? null,
@@ -224,7 +225,8 @@ export type CreateBookingInput = {
   date: LocalDate;
   time: string;
   fullName: string;
-  email: string;
+  /** Optional for admin (phone) bookings only. */
+  email?: string | null;
   phone: string;
   guest?: BookingGuest | null;
   notes?: string | null;
@@ -240,10 +242,26 @@ export type CreateBookingResult = {
 
 async function upsertCustomer(
   q: Queryable,
-  input: { fullName: string; email: string; phone: string },
+  input: { fullName: string; email?: string | null; phone: string },
   now: Date,
 ): Promise<string> {
-  const email = input.email.trim().toLowerCase();
+  const email = input.email?.trim().toLowerCase() || null;
+  if (!email) {
+    // Without an e-mail, only the same name AND phone number count as the same customer.
+    const [known] = await q.query<{ id: string }>(
+      `select id from customers
+        where anonymized_at is null and lower(full_name) = lower($1)
+          and right(regexp_replace(phone, '[^0-9]', '', 'g'), 9) = right(regexp_replace($2, '[^0-9]', '', 'g'), 9)
+        order by (email is null), created_at limit 1`,
+      [input.fullName.trim(), input.phone.trim()],
+    );
+    if (known) return known.id;
+    const [created] = await q.query<{ id: string }>(
+      "insert into customers (full_name, phone) values ($1, $2) returning id",
+      [input.fullName.trim(), input.phone.trim()],
+    );
+    return created.id;
+  }
   await q.query(
     `insert into customers (full_name, email, phone, privacy_accepted_at)
      values ($1, $2, $3, $4)
@@ -348,7 +366,7 @@ export async function createBooking(
               startsAt.toISOString(),
               endsAt.toISOString(),
               input.fullName.trim(),
-              input.email.trim().toLowerCase(),
+              input.email?.trim().toLowerCase() || null,
               input.phone.trim(),
               service!.name,
               service!.pricePublished ? service!.priceCents : null,

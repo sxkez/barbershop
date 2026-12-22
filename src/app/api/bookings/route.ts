@@ -63,7 +63,7 @@ export async function POST(req: Request) {
       }
       const mail = bookingConfirmationEmail(b, settings, manageUrl);
       const sent = await sendEmail(db, {
-        to: b.contactEmail,
+        to: input.email,
         ...mail,
         template: "booking_confirmation",
         attachments: [{ filename: "hani-termin.ics", content: bookingIcs(b, settings), contentType: "text/calendar" }],

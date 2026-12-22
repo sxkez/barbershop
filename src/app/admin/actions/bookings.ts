@@ -12,6 +12,8 @@ import { bookingCancelledEmail, bookingConfirmationEmail, bookingIcs, bookingRes
 import { GUEST_NAME_ERROR, customerFields, guestFields, guestNameMissing, toGuest, localDate, localTime } from "@/lib/validation";
 import { bool, done, errMsg, str } from "./_helpers";
 
+const MAIL_FAILED = " Achtung: Die E-Mail konnte nicht gesendet werden.";
+
 const STATUSES: BookingStatus[] = ["confirmed", "cancelled", "completed", "no_show"];
 
 export async function setBookingStatusAction(fd: FormData) {
@@ -30,9 +32,9 @@ export async function setBookingStatusAction(fd: FormData) {
       const stamped = await stampForCompletedBooking(db, id, admin.userId);
       if (stamped && !stamped.duplicate) msg += " Stempel automatisch vergeben.";
     }
-    if (status === "cancelled" && notify) {
-      await sendEmail(db, { to: b.contactEmail, ...bookingCancelledEmail(b, await getSettings(db)), template: "booking_cancelled" });
-      msg += " Kunde per E-Mail informiert.";
+    if (status === "cancelled" && notify && b.contactEmail) {
+      const sent = await sendEmail(db, { to: b.contactEmail, ...bookingCancelledEmail(b, await getSettings(db)), template: "booking_cancelled" });
+      msg += sent.ok ? " Kunde per E-Mail informiert." : MAIL_FAILED;
     }
   } catch (err) {
     done(back, { error: errMsg(err) });
@@ -46,16 +48,18 @@ export async function rescheduleBookingAction(fd: FormData) {
   const back = `/admin/termine/${id}`;
   const parsed = z.object({ date: localDate, time: localTime }).safeParse({ date: str(fd, "date"), time: str(fd, "time") });
   if (!parsed.success) done(back, { error: "Bitte gültiges Datum und Uhrzeit angeben." });
+  let msg = "Termin verschoben.";
   try {
     const db = await getDb();
     const b = await adminReschedule(db, { bookingId: id, ...parsed.data!, adminId: admin.userId, now: new Date() });
-    if (bool(fd, "notify")) {
-      await sendEmail(db, { to: b.contactEmail, ...bookingRescheduledEmail(b, await getSettings(db), null), template: "booking_rescheduled" });
+    if (bool(fd, "notify") && b.contactEmail) {
+      const sent = await sendEmail(db, { to: b.contactEmail, ...bookingRescheduledEmail(b, await getSettings(db), null), template: "booking_rescheduled" });
+      if (!sent.ok) msg += MAIL_FAILED;
     }
   } catch (err) {
     done(back, { error: errMsg(err) });
   }
-  done(back, { ok: "Termin verschoben." });
+  done(back, { ok: msg });
 }
 
 export async function resendConfirmationAction(fd: FormData) {
@@ -64,10 +68,11 @@ export async function resendConfirmationAction(fd: FormData) {
   const db = await getDb();
   const b = await getBookingById(db, id);
   if (!b) done("/admin/termine", { error: "Termin nicht gefunden." });
+  if (!b!.contactEmail) done(`/admin/termine/${id}`, { error: "Für diesen Termin ist keine E-Mail-Adresse hinterlegt." });
   const settings = await getSettings(db);
   // The original manage link cannot be recovered (only its hash is stored), so the resent mail has no manage link.
   const r = await sendEmail(db, {
-    to: b!.contactEmail,
+    to: b!.contactEmail!,
     ...bookingConfirmationEmail(b!, settings, null),
     template: "booking_confirmation_resend",
     attachments: [{ filename: "hani-termin.ics", content: bookingIcs(b!, settings), contentType: "text/calendar" }],
@@ -80,6 +85,7 @@ const manualSchema = z.object({
   date: localDate,
   time: localTime,
   ...customerFields,
+  email: z.union([z.literal("").transform(() => null), customerFields.email]),
   ...guestFields,
   notes: z.string().max(500).optional(),
 }).refine((v) => !guestNameMissing(v), { path: ["guestName"], error: GUEST_NAME_ERROR });
@@ -100,6 +106,7 @@ export async function createManualBookingAction(fd: FormData) {
   if (!parsed.success) done("/admin/termine/neu", { error: parsed.error.issues[0]?.message ?? "Bitte Eingaben prüfen." });
   const input = parsed.data!;
   let id: string;
+  let msg = "Termin angelegt.";
   try {
     const db = await getDb();
     const res = await createBooking(
@@ -108,18 +115,19 @@ export async function createManualBookingAction(fd: FormData) {
       { now: new Date(), source: "admin", actor: { type: "admin", id: admin.userId }, skipWindowChecks: true },
     );
     id = res.booking.id;
-    if (res.created && bool(fd, "notify")) {
+    if (res.created && bool(fd, "notify") && res.booking.contactEmail) {
       const settings = await getSettings(db);
       const manageUrl = res.manageToken ? `${(process.env.SITE_URL ?? "http://localhost:3000").replace(/\/$/, "")}/termin/verwalten/${res.manageToken}` : null;
-      await sendEmail(db, {
+      const sent = await sendEmail(db, {
         to: res.booking.contactEmail,
         ...bookingConfirmationEmail(res.booking, settings, manageUrl),
         template: "booking_confirmation",
         attachments: [{ filename: "hani-termin.ics", content: bookingIcs(res.booking, settings), contentType: "text/calendar" }],
       });
+      msg += sent.ok ? " Bestätigung per E-Mail gesendet." : MAIL_FAILED;
     }
   } catch (err) {
     done("/admin/termine/neu", { error: errMsg(err) });
   }
-  done(`/admin/termine/${id}`, { ok: "Termin angelegt." });
+  done(`/admin/termine/${id}`, { ok: msg });
 }

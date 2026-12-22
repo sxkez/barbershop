@@ -26,12 +26,12 @@ export async function POST(req: Request) {
     const now = new Date();
     if (parsed.data.action === "cancel") {
       const b = await cancelBookingByToken(db, parsed.data.token, now);
-      await sendEmail(db, { to: b.contactEmail, ...bookingCancelledEmail(b, settings), template: "booking_cancelled" });
+      if (b.contactEmail) await sendEmail(db, { to: b.contactEmail, ...bookingCancelledEmail(b, settings), template: "booking_cancelled" });
       return json({ status: b.status });
     }
     const b = await rescheduleBookingByToken(db, parsed.data.token, parsed.data.date, parsed.data.time, now);
     const url = `${siteUrl()}/termin/verwalten/${parsed.data.token}`;
-    await sendEmail(db, { to: b.contactEmail, ...bookingRescheduledEmail(b, settings, url), template: "booking_rescheduled" });
+    if (b.contactEmail) await sendEmail(db, { to: b.contactEmail, ...bookingRescheduledEmail(b, settings, url), template: "booking_rescheduled" });
     return json({ status: b.status, date: b.localDate, time: b.localTime });
   } catch (err) {
     return errorResponse(err);

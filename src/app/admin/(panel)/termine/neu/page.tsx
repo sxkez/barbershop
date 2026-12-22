@@ -17,7 +17,7 @@ export default async function NewBookingPage({ searchParams }: Props) {
   const [services, settings] = await Promise.all([listServices(db), getSettings(db)]);
   return (
     <>
-      <PageHeader title="Termin anlegen" description="Manuelle Buchung, z. B. telefonisch. Überschneidungen werden verhindert, Öffnungszeiten werden hier nicht erzwungen." />
+      <PageHeader title="Termin anlegen" description="Für Kunden, die anrufen oder im Shop fragen. Name und Telefon genügen. Überschneidungen werden verhindert, Öffnungszeiten werden hier nicht erzwungen." />
       <Flash ok={sp.ok} error={sp.error} />
       <Panel className="max-w-2xl">
         <form action={createManualBookingAction} className="grid gap-4">
@@ -61,15 +61,15 @@ export default async function NewBookingPage({ searchParams }: Props) {
             <Field label="Telefon" name="phone">
               <input id="phone" name="phone" type="tel" required className="field" />
             </Field>
-            <Field label="E-Mail" name="email">
-              <input id="email" name="email" type="email" required className="field" />
+            <Field label="E-Mail (optional)" name="email" hint="Ohne E-Mail bekommt der Kunde keine schriftliche Bestätigung.">
+              <input id="email" name="email" type="email" className="field" />
             </Field>
           </div>
           <Field label="Notiz (optional)" name="notes">
             <textarea id="notes" name="notes" className="field min-h-20" maxLength={500} />
           </Field>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="notify" defaultChecked className="size-4 accent-blue" /> Bestätigung per E-Mail senden
+            <input type="checkbox" name="notify" defaultChecked className="size-4 accent-blue" /> Bestätigung per E-Mail senden (falls angegeben)
           </label>
           <div>
             <button className="btn btn-primary">Termin anlegen</button>
