@@ -42,7 +42,19 @@ export default async function NewBookingPage({ searchParams }: Props) {
               <input id="time" type="time" name="time" step={300} required className="field" defaultValue="10:00" />
             </Field>
           </div>
-          <Field label="Name" name="fullName">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Termin für" name="bookingFor">
+              <select id="bookingFor" name="bookingFor" className="field" defaultValue="self">
+                <option value="self">Kunde selbst</option>
+                <option value="child">Kind</option>
+                <option value="other">Andere Person</option>
+              </select>
+            </Field>
+            <Field label="Name des Kindes / der Person" name="guestName">
+              <input id="guestName" name="guestName" maxLength={80} className="field" placeholder="Leer, wenn Kunde selbst" />
+            </Field>
+          </div>
+          <Field label="Name (Kontaktperson)" name="fullName">
             <input id="fullName" name="fullName" required className="field" />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">

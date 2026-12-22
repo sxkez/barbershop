@@ -4,7 +4,7 @@ import { ensureAccount } from "@/lib/loyalty/service";
 import { getSettings, fullAddress } from "@/lib/settings";
 import { bookingConfirmationEmail, bookingIcs } from "@/lib/email/templates";
 import { sendEmail, siteUrl } from "@/lib/email";
-import { bookingRequestSchema, fieldErrors } from "@/lib/validation";
+import { bookingRequestSchema, fieldErrors, toGuest } from "@/lib/validation";
 import { clientIp, errorResponse, json } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
 import { formatPrice } from "@/lib/format";
@@ -46,6 +46,7 @@ export async function POST(req: Request) {
         fullName: input.fullName,
         email: input.email,
         phone: input.phone,
+        guest: toGuest(input),
         notes: input.notes,
         idempotencyKey: input.idempotencyKey,
       },
@@ -75,6 +76,7 @@ export async function POST(req: Request) {
         booking: {
           reference: b.reference,
           serviceName: b.serviceName,
+          guestName: b.guest?.name ?? null,
           date: b.localDate,
           time: b.localTime,
           durationMinutes: b.durationMinutes,

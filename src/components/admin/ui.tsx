@@ -13,6 +13,16 @@ export function PageHeader({ title, description, actions }: { title: string; des
   );
 }
 
+/** Marks appointments that someone else booked. */
+export function GuestNote({ booking: b, className }: { booking: { contactName: string; guest: { type: "child" | "other" } | null }; className?: string }) {
+  if (!b.guest) return null;
+  return (
+    <span className={cn("block truncate text-xs text-muted", className)}>
+      {b.guest.type === "child" ? "Kind · " : ""}gebucht von {b.contactName}
+    </span>
+  );
+}
+
 export function Flash({ ok, error }: { ok?: string; error?: string }) {
   if (!ok && !error) return null;
   return (

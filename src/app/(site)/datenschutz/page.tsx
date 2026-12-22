@@ -18,7 +18,7 @@ export default async function DatenschutzPage() {
     ],
     [
       "2. Online-Terminbuchung",
-      "Für die Buchung verarbeiten wir Name, Telefonnummer, E-Mail-Adresse, gewählte Leistung, Datum/Uhrzeit und optionale Anmerkungen, um den Termin durchzuführen und dich zu informieren (Art. 6 Abs. 1 lit. b DSGVO). [Speicherdauer vom Inhaber festzulegen.]",
+      "Für die Buchung verarbeiten wir Name, Telefonnummer, E-Mail-Adresse, gewählte Leistung, Datum/Uhrzeit und optionale Anmerkungen, um den Termin durchzuführen und dich zu informieren (Art. 6 Abs. 1 lit. b DSGVO). Buchst du für dein Kind oder eine andere Person, speichern wir zusätzlich deren Namen; ein Vorname genügt. [Speicherdauer vom Inhaber festzulegen.]",
     ],
     [
       "3. E-Mail-Versand",

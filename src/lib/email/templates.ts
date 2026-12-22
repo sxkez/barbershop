@@ -36,6 +36,7 @@ function button(href: string, label: string) {
 function bookingTable(b: BookingView, s: BusinessSettings) {
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:16px 0">
 ${row("Buchungsnr.", b.reference)}
+${b.guest ? row("Für", b.guest.name) : ""}
 ${row("Leistung", b.serviceName)}
 ${row("Datum", formatDateLong(b.localDate))}
 ${row("Uhrzeit", `${b.localTime} Uhr`)}
@@ -48,6 +49,7 @@ ${row("Ort", fullAddress(s))}
 function bookingText(b: BookingView, s: BusinessSettings) {
   return [
     `Buchungsnr.: ${b.reference}`,
+    b.guest ? `Für: ${b.guest.name}` : null,
     `Leistung: ${b.serviceName}`,
     `Datum: ${formatDateLong(b.localDate)}`,
     `Uhrzeit: ${b.localTime} Uhr`,
@@ -68,7 +70,7 @@ export function bookingConfirmationEmail(b: BookingView, s: BusinessSettings, ma
   const subject = `Terminbestätigung ${b.reference} – ${formatDateLong(b.localDate)}, ${b.localTime} Uhr`;
   const html = layout(
     "Dein Termin ist bestätigt",
-    `<p>Hallo ${esc(b.contactName)},</p><p>vielen Dank für deine Buchung. Wir freuen uns auf dich!</p>
+    `<p>Hallo ${esc(b.contactName)},</p><p>vielen Dank für deine Buchung. Wir freuen uns auf ${b.guest ? esc(b.guest.name) : "dich"}!</p>
 ${bookingTable(b, s)}
 ${manageUrl ? `<p style="margin:20px 0">${button(manageUrl, "Termin verwalten")}</p>` : ""}
 <p style="color:#9AA5B5;font-size:13px">${esc(policyText(s))}</p>`,
@@ -129,7 +131,7 @@ export function bookingIcs(b: BookingView, s: BusinessSettings) {
     `DTSTAMP:${fmt(new Date())}`,
     `DTSTART:${fmt(b.startsAt)}`,
     `DTEND:${fmt(b.endsAt)}`,
-    `SUMMARY:${escIcs(`${s.name}: ${b.serviceName}`)}`,
+    `SUMMARY:${escIcs(`${s.name}: ${b.serviceName}${b.guest ? ` (${b.guest.name})` : ""}`)}`,
     `LOCATION:${escIcs(fullAddress(s))}`,
     `DESCRIPTION:${escIcs(`Buchungsnr. ${b.reference}`)}`,
     "END:VEVENT",

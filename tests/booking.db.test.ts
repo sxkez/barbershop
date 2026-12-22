@@ -10,6 +10,9 @@ import {
   getMonthAvailability,
   rescheduleBookingByToken,
 } from "@/lib/booking/service";
+import { bookingRequestSchema, fieldErrors, toGuest } from "@/lib/validation";
+import { bookingConfirmationEmail } from "@/lib/email/templates";
+import { getSettings } from "@/lib/settings";
 import { NOW, bookingInput, freshDb, serviceId } from "./helpers";
 
 let db: Db;
@@ -166,5 +169,36 @@ describe("database-backed booking", () => {
     await expect(adminSetStatus(db, { bookingId: a.booking.id, status: "cancelled", adminId: admin, now: NOW })).rejects.toMatchObject({
       code: "INVALID_STATE",
     });
+  });
+});
+
+describe("booking for someone else", () => {
+  it("stores the guest and keeps the contact person, for several people with one e-mail", async () => {
+    const email = "familie@example.test";
+    const own = await createBooking(db, bookingInput(classic, "2027-02-01", "10:00", { email }), { now: NOW });
+    const kid = await createBooking(
+      db,
+      { ...bookingInput(classic, "2027-02-01", "10:30", { email }), guest: { type: "child", name: "Ali <b>" } },
+      { now: NOW },
+    );
+    expect(own.booking.guest).toBeNull();
+    expect(kid.booking.guest).toEqual({ type: "child", name: "Ali <b>" });
+    expect(kid.booking.contactName).toBe("Test Kunde");
+    expect(kid.booking.customerId).toBe(own.booking.customerId);
+
+    const mail = bookingConfirmationEmail(kid.booking, await getSettings(db), null);
+    expect(mail.text).toContain("Für: Ali <b>");
+    expect(mail.html).toContain("Ali &lt;b&gt;");
+    expect(mail.html).not.toContain("Ali <b>");
+  });
+
+  it("requires a name only when booking for someone else", () => {
+    const base = { ...bookingInput(classic, "2027-02-01", "11:00"), privacy: true, startedAt: 1 };
+    const self = bookingRequestSchema.parse({ ...base, guestName: "Rest" });
+    expect(toGuest(self)).toBeNull();
+    const missing = bookingRequestSchema.safeParse({ ...base, bookingFor: "child", guestName: " " });
+    expect(missing.success).toBe(false);
+    expect(fieldErrors(missing.error!)).toHaveProperty("guestName");
+    expect(toGuest(bookingRequestSchema.parse({ ...base, bookingFor: "other", guestName: " Max " }))).toEqual({ type: "other", name: "Max" });
   });
 });

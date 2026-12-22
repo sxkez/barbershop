@@ -46,6 +46,7 @@ export default async function ManagePage({ params }: Props) {
         {[
           ["Status", STATUS_LABEL[booking.status]],
           ["Buchungsnummer", booking.reference],
+          ...(booking.guest ? [["Für", booking.guest.name]] : []),
           ["Leistung", booking.serviceName],
           ["Datum", formatDateLong(booking.localDate)],
           ["Uhrzeit", `${booking.localTime} Uhr`],

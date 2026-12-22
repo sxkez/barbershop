@@ -9,7 +9,7 @@ import { stampForCompletedBooking } from "@/lib/loyalty/service";
 import { getSettings } from "@/lib/settings";
 import { sendEmail } from "@/lib/email";
 import { bookingCancelledEmail, bookingConfirmationEmail, bookingIcs, bookingRescheduledEmail } from "@/lib/email/templates";
-import { customerFields, localDate, localTime } from "@/lib/validation";
+import { GUEST_NAME_ERROR, customerFields, guestFields, guestNameMissing, toGuest, localDate, localTime } from "@/lib/validation";
 import { bool, done, errMsg, str } from "./_helpers";
 
 const STATUSES: BookingStatus[] = ["confirmed", "cancelled", "completed", "no_show"];
@@ -80,8 +80,9 @@ const manualSchema = z.object({
   date: localDate,
   time: localTime,
   ...customerFields,
+  ...guestFields,
   notes: z.string().max(500).optional(),
-});
+}).refine((v) => !guestNameMissing(v), { path: ["guestName"], error: GUEST_NAME_ERROR });
 
 export async function createManualBookingAction(fd: FormData) {
   const admin = await requireAdmin();
@@ -92,6 +93,8 @@ export async function createManualBookingAction(fd: FormData) {
     fullName: str(fd, "fullName"),
     phone: str(fd, "phone"),
     email: str(fd, "email"),
+    bookingFor: str(fd, "bookingFor") || undefined,
+    guestName: str(fd, "guestName"),
     notes: str(fd, "notes"),
   });
   if (!parsed.success) done("/admin/termine/neu", { error: parsed.error.issues[0]?.message ?? "Bitte Eingaben prüfen." });
@@ -101,7 +104,7 @@ export async function createManualBookingAction(fd: FormData) {
     const db = await getDb();
     const res = await createBooking(
       db,
-      { ...input, idempotencyKey: str(fd, "idempotencyKey") || randomUUID() },
+      { ...input, guest: toGuest(input), idempotencyKey: str(fd, "idempotencyKey") || randomUUID() },
       { now: new Date(), source: "admin", actor: { type: "admin", id: admin.userId }, skipWindowChecks: true },
     );
     id = res.booking.id;

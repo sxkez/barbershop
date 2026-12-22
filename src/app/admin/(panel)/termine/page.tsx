@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react";
 import { getDb } from "@/lib/db";
-import { listBookings, type BookingView } from "@/lib/booking/service";
+import { listBookings, type BookingView, visitorName } from "@/lib/booking/service";
 import { getSettings } from "@/lib/settings";
 import { addDays, formatDateLong, formatDateShort, isLocalDate, isoWeekday, localToUtc, todayLocal } from "@/lib/time";
-import { Flash, PageHeader, StatusBadge } from "@/components/admin/ui";
+import { Flash, PageHeader, StatusBadge, GuestNote } from "@/components/admin/ui";
 import { cn } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Termine" };
@@ -143,7 +143,7 @@ function DayColumn({ date, bookings }: { date: string; bookings: BookingView[] }
             )}
             style={{ top, height }}
           >
-            <span className="block truncate"><span className="font-bold">{b.localTime}</span> {b.contactName}</span>
+            <span className="block truncate"><span className="font-bold">{b.localTime}</span> {visitorName(b)}</span>
             <span className="block truncate text-fg/70">{b.serviceName}</span>
           </Link>
         );
@@ -173,8 +173,9 @@ function BookingTable({ bookings }: { bookings: BookingView[] }) {
               <td className="px-4 py-3 font-mono">{b.localTime}</td>
               <td className="px-4 py-3">
                 <Link href={`/admin/termine/${b.id}`} className="font-medium hover:text-blue-soft">
-                  {b.contactName}
+                  {visitorName(b)}
                 </Link>
+                <GuestNote booking={b} />
                 <span className="block text-xs text-muted">{b.reference}</span>
               </td>
               <td className="px-4 py-3 text-fg/85">{b.serviceName}</td>

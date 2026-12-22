@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, CalendarPlus, Check, CircleCheck, Clock, Info, Loader2, MapPin, Phone, Scissors } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarPlus, Check, CircleCheck, Clock, Info, Loader2, MapPin, Scissors, UserPlus } from "lucide-react";
 import { Calendar } from "./Calendar";
 import { cn, telHref } from "@/lib/format";
 import { formatDateLong } from "@/lib/time";
@@ -18,11 +18,13 @@ export type WizardService = {
   isPackage: boolean;
 };
 
-type Details = { fullName: string; phone: string; email: string; notes: string; privacy: boolean; joinLoyalty: boolean; website: string };
+type BookingFor = "self" | "child" | "other";
+type Details = { bookingFor: BookingFor; guestName: string; fullName: string; phone: string; email: string; notes: string; privacy: boolean; joinLoyalty: boolean; website: string };
 type Confirmation = {
   booking: {
     reference: string;
     serviceName: string;
+    guestName: string | null;
     date: string;
     time: string;
     durationMinutes: number;
@@ -34,6 +36,12 @@ type Confirmation = {
   manageUrl: string | null;
   emailSent?: boolean;
 };
+
+const BOOKING_FOR: { value: BookingFor; label: string }[] = [
+  { value: "self", label: "Für mich" },
+  { value: "child", label: "Für mein Kind" },
+  { value: "other", label: "Für jemand anderen" },
+];
 
 const STEPS = ["Leistung", "Datum", "Uhrzeit", "Daten", "Prüfen"];
 
@@ -59,7 +67,7 @@ export function BookingWizard({
   const [date, setDate] = useState<string | null>(null);
   const [slots, setSlots] = useState<string[] | null>(null);
   const [time, setTime] = useState<string | null>(null);
-  const [details, setDetails] = useState<Details>({ fullName: "", phone: "", email: "", notes: "", privacy: false, joinLoyalty: false, website: "" });
+  const [details, setDetails] = useState<Details>({ bookingFor: "self", guestName: "", fullName: "", phone: "", email: "", notes: "", privacy: false, joinLoyalty: false, website: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -104,6 +112,7 @@ export function BookingWizard({
 
   const validateDetails = () => {
     const e: Record<string, string> = {};
+    if (details.bookingFor !== "self" && details.guestName.trim().length < 2) e.guestName = "Bitte gib an, für wen der Termin ist.";
     if (details.fullName.trim().length < 2) e.fullName = "Bitte gib deinen Namen an.";
     if (!/^\+?[0-9 ()/\-]{6,24}$/.test(details.phone.trim())) e.phone = "Bitte gib eine gültige Telefonnummer an.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(details.email.trim())) e.email = "Bitte gib eine gültige E-Mail-Adresse an.";
@@ -147,6 +156,19 @@ export function BookingWizard({
     }
   };
 
+  /** Start over for the next person; contact details are kept, consent is asked again. */
+  const bookAnother = () => {
+    idemKey.current = null;
+    setDone(null);
+    setService(null);
+    setDate(null);
+    setTime(null);
+    setSlots(null);
+    setErrors({});
+    setDetails((d) => ({ ...d, bookingFor: "self", guestName: "", notes: "", privacy: false, joinLoyalty: false }));
+    go(0);
+  };
+
   const summary = useMemo(
     () =>
       [
@@ -156,7 +178,7 @@ export function BookingWizard({
     [service, date, time],
   );
 
-  if (done) return <ConfirmationView data={done} headingRef={headingRef} />;
+  if (done) return <ConfirmationView data={done} headingRef={headingRef} onBookAnother={bookAnother} />;
 
   return (
     <div>
@@ -291,7 +313,52 @@ export function BookingWizard({
                 }}
                 className="card grid gap-5 p-5 sm:p-7"
               >
-                <Field id="fullName" label="Vor- und Nachname" error={errors.fullName}>
+                <fieldset>
+                  <legend className="label">Für wen ist der Termin?</legend>
+                  <div className="grid gap-2.5 sm:grid-cols-3">
+                    {BOOKING_FOR.map((o) => (
+                      <label
+                        key={o.value}
+                        className={cn(
+                          "flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors",
+                          details.bookingFor === o.value ? "border-blue bg-blue/10" : "border-line-strong hover:border-blue",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="bookingFor"
+                          value={o.value}
+                          className="size-4 shrink-0 accent-blue"
+                          checked={details.bookingFor === o.value}
+                          onChange={() => {
+                            setDetails({ ...details, bookingFor: o.value });
+                            setErrors({ ...errors, guestName: "" });
+                          }}
+                        />
+                        {o.label}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                {details.bookingFor !== "self" && (
+                  <Field id="guestName" label={details.bookingFor === "child" ? "Name deines Kindes" : "Name der Person"} error={errors.guestName}>
+                    <input
+                      id="guestName"
+                      className="field"
+                      autoComplete="off"
+                      maxLength={80}
+                      value={details.guestName}
+                      onChange={(e) => setDetails({ ...details, guestName: e.target.value })}
+                      aria-invalid={!!errors.guestName}
+                      aria-describedby={errors.guestName ? "guestName-err guestName-hint" : "guestName-hint"}
+                      required
+                    />
+                    <p id="guestName-hint" className="mt-1.5 text-xs text-muted">
+                      Der Vorname genügt. Unten trägst du deine eigenen Kontaktdaten ein.
+                    </p>
+                  </Field>
+                )}
+                <Field id="fullName" label={details.bookingFor === "self" ? "Vor- und Nachname" : "Dein Vor- und Nachname"} error={errors.fullName}>
                   <input
                     id="fullName"
                     className="field"
@@ -411,7 +478,8 @@ export function BookingWizard({
                   ["Uhrzeit", `${time} Uhr`],
                   ["Dauer", `ca. ${service.durationMinutes} Minuten`],
                   ["Preis", service.priceLabel],
-                  ["Name", details.fullName],
+                  ...(details.bookingFor !== "self" ? [["Termin für", details.guestName.trim()]] : []),
+                  [details.bookingFor === "self" ? "Name" : "Gebucht von", details.fullName],
                   ["Telefon", details.phone],
                   ["E-Mail", details.email],
                   ...(details.notes ? [["Anmerkung", details.notes]] : []),
@@ -479,7 +547,15 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
   );
 }
 
-function ConfirmationView({ data, headingRef }: { data: Confirmation; headingRef: React.RefObject<HTMLHeadingElement | null> }) {
+function ConfirmationView({
+  data,
+  headingRef,
+  onBookAnother,
+}: {
+  data: Confirmation;
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
+  onBookAnother: () => void;
+}) {
   const b = data.booking;
   return (
     <div className="card glow-blue p-6 text-center sm:p-10">
@@ -493,6 +569,7 @@ function ConfirmationView({ data, headingRef }: { data: Confirmation; headingRef
       <dl className="mx-auto mt-8 max-w-md divide-y divide-line rounded-2xl border border-line text-left">
         {[
           ["Buchungsnummer", b.reference],
+          ...(b.guestName ? [["Für", b.guestName]] : []),
           ["Leistung", b.serviceName],
           ["Datum", formatDateLong(b.date)],
           ["Uhrzeit", `${b.time} Uhr`],
@@ -515,7 +592,10 @@ function ConfirmationView({ data, headingRef }: { data: Confirmation; headingRef
         </a>
         .
       </p>
-      <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+      <div className="mt-8 flex flex-col flex-wrap justify-center gap-3 sm:flex-row">
+        <button type="button" className="btn btn-primary" onClick={onBookAnother}>
+          <UserPlus className="size-5" aria-hidden /> Weiteren Termin buchen
+        </button>
         {data.manageUrl && (
           <>
             <a href={`/api/bookings/ics?token=${encodeURIComponent(data.manageUrl.split("/").pop()!)}`} className="btn btn-ghost">
@@ -526,7 +606,7 @@ function ConfirmationView({ data, headingRef }: { data: Confirmation; headingRef
             </Link>
           </>
         )}
-        <Link href="/" className="btn btn-primary">
+        <Link href="/" className="btn btn-ghost">
           Zur Startseite
         </Link>
       </div>

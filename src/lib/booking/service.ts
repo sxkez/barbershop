@@ -41,6 +41,9 @@ export type BookableService = {
   pricePublished: boolean;
 };
 
+/** The person coming in when someone else booked for them. */
+export type BookingGuest = { type: "child" | "other"; name: string };
+
 export type BookingView = {
   id: string;
   reference: string;
@@ -59,6 +62,8 @@ export type BookingView = {
   contactName: string;
   contactEmail: string;
   contactPhone: string;
+  /** null = the contact person is the one coming in */
+  guest: BookingGuest | null;
   notes: string | null;
   source: "online" | "admin";
   createdAt: Date;
@@ -192,11 +197,17 @@ export function mapBooking(r: Record<string, unknown>, tz = "Europe/Berlin"): Bo
     contactName: r.contact_name as string,
     contactEmail: r.contact_email as string,
     contactPhone: r.contact_phone as string,
+    guest: r.guest_name ? { type: r.guest_type as BookingGuest["type"], name: r.guest_name as string } : null,
     notes: (r.notes as string) ?? null,
     source: r.source as "online" | "admin",
     createdAt: new Date(r.created_at as string),
     cancelledAt: r.cancelled_at ? new Date(r.cancelled_at as string) : null,
   };
+}
+
+/** Name of the person who will be in the chair. */
+export function visitorName(b: Pick<BookingView, "contactName" | "guest">): string {
+  return b.guest?.name ?? b.contactName;
 }
 
 export async function getBookingById(q: Queryable, id: string): Promise<BookingView | null> {
@@ -215,6 +226,7 @@ export type CreateBookingInput = {
   fullName: string;
   email: string;
   phone: string;
+  guest?: BookingGuest | null;
   notes?: string | null;
   idempotencyKey: string;
 };
@@ -324,8 +336,9 @@ export async function createBooking(
             `insert into bookings (reference, barber_id, service_id, customer_id, starts_at, ends_at, status,
                                    contact_name, contact_email, contact_phone,
                                    service_name, price_cents, duration_minutes, notes, source,
-                                   manage_token_hash, manage_token_expires_at, idempotency_key)
-             values ($1, $2, $3, $4, $5, $6, 'confirmed', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+                                   manage_token_hash, manage_token_expires_at, idempotency_key,
+                                   guest_type, guest_name)
+             values ($1, $2, $3, $4, $5, $6, 'confirmed', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
              returning id`,
             [
               bookingReference(),
@@ -345,6 +358,8 @@ export async function createBooking(
               tokenHash,
               endsAt.toISOString(),
               input.idempotencyKey,
+              input.guest?.type ?? null,
+              input.guest?.name.trim() ?? null,
             ],
           );
           await audit(q, opts.actor ?? { type: "customer" }, "booking.created", "booking", row.id, {

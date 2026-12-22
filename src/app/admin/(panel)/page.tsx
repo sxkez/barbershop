@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { CalendarPlus, TriangleAlert } from "lucide-react";
 import { getDb } from "@/lib/db";
-import { listBookings } from "@/lib/booking/service";
+import { listBookings, visitorName } from "@/lib/booking/service";
 import { getSettings } from "@/lib/settings";
 import { addDays, formatDateLong, localToUtc, todayLocal } from "@/lib/time";
-import { PageHeader, Panel, Stat, StatusBadge } from "@/components/admin/ui";
+import { PageHeader, Panel, Stat, StatusBadge, GuestNote } from "@/components/admin/ui";
 
 export default async function AdminOverview() {
   const db = await getDb();
@@ -104,7 +104,8 @@ export default async function AdminOverview() {
                   <Link href={`/admin/termine/${b.id}`} className="flex items-center gap-4 py-3 hover:bg-white/[0.02]">
                     <span className="w-14 font-mono text-sm font-bold">{b.localTime}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{b.contactName}</span>
+                      <span className="block truncate font-medium">{visitorName(b)}</span>
+                      <GuestNote booking={b} />
                       <span className="block truncate text-xs text-muted">{b.serviceName}</span>
                     </span>
                     <StatusBadge status={b.status} />

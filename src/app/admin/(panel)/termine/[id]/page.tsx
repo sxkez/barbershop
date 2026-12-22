@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Mail, Phone } from "lucide-react";
 import { getDb } from "@/lib/db";
-import { getBookingById } from "@/lib/booking/service";
+import { getBookingById, visitorName } from "@/lib/booking/service";
 import { formatDateLong, formatInstant } from "@/lib/time";
 import { formatPrice, telHref } from "@/lib/format";
 import { Flash, PageHeader, Panel, StatusBadge, STATUS_LABEL } from "@/components/admin/ui";
@@ -40,13 +40,14 @@ export default async function BookingDetail({ params, searchParams }: Props) {
       <Link href={`/admin/termine?view=day&date=${b.localDate}`} className="mb-4 inline-flex items-center gap-2 text-sm text-muted hover:text-fg">
         <ArrowLeft className="size-4" aria-hidden /> Zum Kalender
       </Link>
-      <PageHeader title={`${b.localTime} Uhr · ${b.contactName}`} description={`${formatDateLong(b.localDate)} · ${b.reference}`} actions={<StatusBadge status={b.status} />} />
+      <PageHeader title={`${b.localTime} Uhr · ${visitorName(b)}`} description={`${formatDateLong(b.localDate)} · ${b.reference}`} actions={<StatusBadge status={b.status} />} />
       <Flash ok={sp.ok} error={sp.error} />
       <div className="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
         <div className="space-y-6">
           <Panel title="Termin">
             <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
               {[
+                ...(b.guest ? [["Termin für", `${b.guest.name}${b.guest.type === "child" ? " (Kind)" : ""}`]] : []),
                 ["Leistung", b.serviceName],
                 ["Dauer", `${b.durationMinutes} Min.`],
                 ["Preis", b.priceCents != null ? formatPrice(b.priceCents) : "–"],
@@ -62,7 +63,7 @@ export default async function BookingDetail({ params, searchParams }: Props) {
             </dl>
             {b.notes && <p className="mt-4 rounded-lg bg-white/5 p-3 text-sm">„{b.notes}“</p>}
           </Panel>
-          <Panel title="Kunde">
+          <Panel title={b.guest ? "Gebucht von" : "Kunde"}>
             <p className="font-semibold">{b.contactName}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <a href={telHref(b.contactPhone)} className="btn btn-ghost btn-sm">
