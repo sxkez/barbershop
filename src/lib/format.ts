@@ -13,6 +13,16 @@ export function cn(...classes: (string | false | null | undefined)[]) {
   return classes.filter(Boolean).join(" ");
 }
 
+/** At least 6 digits, optionally with +, spaces, brackets, slashes and dashes. */
+export function isPhone(v: string) {
+  const t = v.trim();
+  return /^\+?[0-9 ()/\-]{6,24}$/.test(t) && t.replace(/\D/g, "").length >= 6;
+}
+
+export function isUuid(v: string) {
+  return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
+}
+
 export function telHref(phone: string) {
   return `tel:${phone.replace(/[^+\d]/g, "")}`;
 }

@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { formatDateShort, todayLocal } from "@/lib/time";
 import { Flash, PageHeader, Panel } from "@/components/admin/ui";
+import { KeepForm } from "@/components/admin/KeepForm";
 import { addExceptionAction, deleteExceptionAction, saveAvailabilityRulesAction } from "../../actions/catalog";
 
 export const metadata: Metadata = { title: "Verfügbarkeit" };
@@ -32,24 +33,24 @@ export default async function AvailabilityPage({ searchParams }: Props) {
     <>
       <PageHeader title="Verfügbarkeit" description="Online-Buchungszeiten, Pausen, Feiertage und Schließtage." />
       <Flash ok={sp.ok} error={sp.error} />
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[repeat(2,minmax(0,1fr))]">
         <Panel title="Wöchentliche Buchungszeiten (online)">
-          <form action={saveAvailabilityRulesAction} className="space-y-4">
+          <KeepForm id="rules" error={sp.error} action={saveAvailabilityRulesAction} className="space-y-4">
             <p className="text-xs text-muted">Leer lassen = an diesem Tag keine Online-Termine. Bis zu drei Zeitfenster pro Tag (z. B. für eine Mittagspause).</p>
             <div className="space-y-3">
               {DAYS.map((name, idx) => {
                 const wd = idx + 1;
                 const list = byDay(wd);
                 return (
-                  <fieldset key={wd} className="grid grid-cols-[90px_1fr] items-start gap-3">
+                  <fieldset key={wd} className="grid items-start gap-x-3 gap-y-1 sm:grid-cols-[90px_minmax(0,1fr)]">
                     <legend className="sr-only">{name}</legend>
                     <span className="pt-2 text-sm font-medium">{name}</span>
                     <div className="space-y-2">
                       {[0, 1, 2].slice(0, list.length === 0 ? 1 : Math.min(3, list.length + 1)).map((i) => (
                         <div key={i} className="flex items-center gap-2">
-                          <input aria-label={`${name} Fenster ${i + 1} von`} type="time" step={300} name={`r${wd}_${i}_start`} defaultValue={list[i]?.start ?? ""} className="field min-h-10 py-1.5" />
+                          <input aria-label={`${name} Fenster ${i + 1} von`} type="time" step={300} name={`r${wd}_${i}_start`} defaultValue={list[i]?.start ?? ""} className="field min-h-10 min-w-0 px-3 py-1.5" />
                           <span className="text-muted">–</span>
-                          <input aria-label={`${name} Fenster ${i + 1} bis`} type="time" step={300} name={`r${wd}_${i}_end`} defaultValue={list[i]?.end ?? ""} className="field min-h-10 py-1.5" />
+                          <input aria-label={`${name} Fenster ${i + 1} bis`} type="time" step={300} name={`r${wd}_${i}_end`} defaultValue={list[i]?.end ?? ""} className="field min-h-10 min-w-0 px-3 py-1.5" />
                         </div>
                       ))}
                     </div>
@@ -64,12 +65,12 @@ export default async function AvailabilityPage({ searchParams }: Props) {
               <input id="validFrom" type="date" name="validFrom" defaultValue={validFrom} className="field max-w-xs" />
             </div>
             <button className="btn btn-primary btn-sm">Speichern</button>
-          </form>
+          </KeepForm>
         </Panel>
 
         <div className="space-y-6">
           <Panel title="Ausnahme hinzufügen">
-            <form action={addExceptionAction} className="grid gap-3 sm:grid-cols-2">
+            <KeepForm id="exception" error={sp.error} action={addExceptionAction} className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="ex-date" className="label">
                   Von
@@ -114,7 +115,7 @@ export default async function AvailabilityPage({ searchParams }: Props) {
               <div>
                 <button className="btn btn-primary btn-sm">Hinzufügen</button>
               </div>
-            </form>
+            </KeepForm>
           </Panel>
           <Panel title="Kommende Ausnahmen">
             {exceptions.length === 0 ? (

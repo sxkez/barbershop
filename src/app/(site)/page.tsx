@@ -216,7 +216,7 @@ export default async function HomePage() {
           <div className="card p-6 md:p-10">
             <p className="eyebrow">Besuch uns</p>
             <h2 id="besuch" className="display mt-3 text-3xl md:text-4xl">
-              Höckinger Str. 1
+              {settings.street}
             </h2>
             <p className="mt-2 text-lg text-fg/80">
               {settings.postalCode} {settings.city}

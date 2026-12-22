@@ -5,7 +5,7 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), interest-cohort=()" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
 
 const nextConfig: NextConfig = {
@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
   cacheComponents: false,
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
   poweredByHeader: false,
+  // Photo uploads (max. 4 MB, see lib/storage.ts). Next.js allows 1 MB by default, Vercel 4.5 MB at most.
+  experimental: { serverActions: { bodySizeLimit: "4.4mb" } },
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: process.env.NEXT_PUBLIC_SUPABASE_URL

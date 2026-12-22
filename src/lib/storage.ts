@@ -4,7 +4,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024; // must stay below serverActions.bodySizeLimit in next.config.ts
 const BUCKET = process.env.SUPABASE_STORAGE_BUCKET ?? "media";
 
 function sniff(buf: Buffer): { ext: string; mime: string } | null {
@@ -19,12 +19,12 @@ export class UploadError extends Error {}
 
 /**
  * Validates and stores an uploaded image. Only real JPEG/PNG/WebP files (checked
- * by content, not by the file name) up to 5 MB are accepted. SVG is rejected.
+ * by content, not by the file name) up to 4 MB are accepted. SVG is rejected.
  * Production: Supabase Storage (public bucket). Development: /public/uploads.
  */
 export async function saveImage(file: File, folder: "products" | "services"): Promise<string> {
   if (!file || file.size === 0) throw new UploadError("Keine Datei ausgewählt.");
-  if (file.size > MAX_BYTES) throw new UploadError("Die Datei ist größer als 5 MB.");
+  if (file.size > MAX_BYTES) throw new UploadError("Die Datei ist größer als 4 MB.");
   const buf = Buffer.from(await file.arrayBuffer());
   const type = sniff(buf);
   if (!type) throw new UploadError("Nur JPG, PNG oder WebP-Bilder sind erlaubt.");

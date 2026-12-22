@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { canCustomerChange, getBookingByToken } from "@/lib/booking/service";
-import { getSettings, fullAddress } from "@/lib/settings";
+import { bookingMonths, getSettings, fullAddress } from "@/lib/settings";
 import { formatDateLong } from "@/lib/time";
 import { formatPrice, telHref } from "@/lib/format";
 import { ManageBooking } from "@/components/booking/ManageBooking";
@@ -36,6 +36,8 @@ export default async function ManagePage({ params }: Props) {
     );
   }
 
+  const months = bookingMonths(settings.scheduling, now);
+  const current = booking.localDate.slice(0, 7);
   const changeable = canCustomerChange(booking, settings, now);
   return (
     <div className="container-page max-w-2xl pt-12 md:pt-16">
@@ -62,7 +64,7 @@ export default async function ManagePage({ params }: Props) {
       </dl>
       {booking.status === "confirmed" &&
         (changeable ? (
-          <ManageBooking token={token} serviceId={booking.serviceId} startMonth={booking.localDate.slice(0, 7)} />
+          <ManageBooking token={token} serviceId={booking.serviceId} startMonth={current > months.last ? months.last : current < months.first ? months.first : current} minMonth={months.first} maxMonth={months.last} />
         ) : (
           <p className="mt-8 rounded-xl border border-line p-5 text-sm text-muted">
             Änderungen sind online nur bis {Math.round(settings.cancellationNoticeMinutes / 60)} Stunden vor dem Termin möglich. Bitte ruf uns an:{" "}

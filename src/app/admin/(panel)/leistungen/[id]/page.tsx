@@ -6,7 +6,10 @@ import { ArrowLeft } from "lucide-react";
 import { getDb } from "@/lib/db";
 import { getService, listServiceCategories, type Service } from "@/lib/catalog";
 import { Field, Flash, PageHeader, Panel, Toggle } from "@/components/admin/ui";
+import { ImageInput } from "@/components/admin/ImageInput";
+import { KeepForm } from "@/components/admin/KeepForm";
 import { saveServiceAction } from "../../../actions/catalog";
+import { isUuid } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Leistung bearbeiten" };
 
@@ -19,7 +22,7 @@ export default async function EditService({ params, searchParams }: Props) {
   const sp = await searchParams;
   const db = await getDb();
   const isNew = id === "neu";
-  if (!isNew && !/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!isNew && !isUuid(id)) notFound();
   const service: Partial<Service> | null = isNew ? { durationMinutes: 30, active: true } : await getService(db, id);
   if (!service) notFound();
   const categories = await listServiceCategories(db);
@@ -31,7 +34,7 @@ export default async function EditService({ params, searchParams }: Props) {
       </Link>
       <PageHeader title={isNew ? "Neue Leistung" : (service.name ?? "")} />
       <Flash ok={sp.ok} error={sp.error} />
-      <form action={saveServiceAction} className="grid max-w-4xl gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <KeepForm error={sp.error} action={saveServiceAction} className="grid max-w-4xl gap-6 lg:grid-cols-[1.4fr_1fr]">
         {!isNew && <input type="hidden" name="id" value={id} />}
         <Panel title="Details">
           <div className="grid gap-4">
@@ -54,8 +57,8 @@ export default async function EditService({ params, searchParams }: Props) {
             <Field label="Beschreibung" name="description">
               <textarea id="description" name="description" defaultValue={service.description ?? ""} className="field min-h-24" />
             </Field>
-            <Field label="Bild (optional, JPG/PNG/WebP, max. 5 MB)" name="image">
-              <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" className="field" />
+            <Field label="Bild (optional, JPG/PNG/WebP)" name="image">
+              <ImageInput />
             </Field>
             {service.imagePath && <Image src={service.imagePath} alt="" width={160} height={160} className="rounded-lg border border-line object-cover" />}
           </div>
@@ -87,7 +90,7 @@ export default async function EditService({ params, searchParams }: Props) {
           </Panel>
           <button className="btn btn-primary w-full">Speichern</button>
         </div>
-      </form>
+      </KeepForm>
     </>
   );
 }

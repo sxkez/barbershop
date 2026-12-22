@@ -3,8 +3,9 @@ import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/db";
 import { listServices } from "@/lib/catalog";
 import { getSettings } from "@/lib/settings";
-import { todayLocal } from "@/lib/time";
+import { isLocalDate, todayLocal } from "@/lib/time";
 import { Field, Flash, PageHeader, Panel } from "@/components/admin/ui";
+import { KeepForm } from "@/components/admin/KeepForm";
 import { createManualBookingAction } from "../../../actions/bookings";
 
 export const metadata: Metadata = { title: "Termin anlegen" };
@@ -20,7 +21,7 @@ export default async function NewBookingPage({ searchParams }: Props) {
       <PageHeader title="Termin anlegen" description="Für Kunden, die anrufen oder im Shop fragen. Name und Telefon genügen. Überschneidungen werden verhindert, Öffnungszeiten werden hier nicht erzwungen." />
       <Flash ok={sp.ok} error={sp.error} />
       <Panel className="max-w-2xl">
-        <form action={createManualBookingAction} className="grid gap-4">
+        <KeepForm error={sp.error} action={createManualBookingAction} className="grid gap-4">
           <input type="hidden" name="idempotencyKey" value={randomUUID()} />
           <Field label="Leistung" name="serviceId">
             <select id="serviceId" name="serviceId" className="field" required defaultValue="">
@@ -36,7 +37,7 @@ export default async function NewBookingPage({ searchParams }: Props) {
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Datum" name="date">
-              <input id="date" type="date" name="date" required className="field" defaultValue={sp.date ?? todayLocal(new Date(), settings.timezone)} />
+              <input id="date" type="date" name="date" required className="field" defaultValue={sp.date && isLocalDate(sp.date) ? sp.date : todayLocal(new Date(), settings.timezone)} />
             </Field>
             <Field label="Uhrzeit" name="time">
               <input id="time" type="time" name="time" step={300} required className="field" defaultValue="10:00" />
@@ -74,7 +75,7 @@ export default async function NewBookingPage({ searchParams }: Props) {
           <div>
             <button className="btn btn-primary">Termin anlegen</button>
           </div>
-        </form>
+        </KeepForm>
       </Panel>
     </>
   );

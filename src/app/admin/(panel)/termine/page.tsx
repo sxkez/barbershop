@@ -4,7 +4,7 @@ import { CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react";
 import { getDb } from "@/lib/db";
 import { listBookings, type BookingView, visitorName } from "@/lib/booking/service";
 import { getSettings } from "@/lib/settings";
-import { addDays, formatDateLong, formatDateShort, isLocalDate, isoWeekday, localToUtc, todayLocal } from "@/lib/time";
+import { addDays, formatDateLong, formatDateShort, isLocalDate, isoWeekday, localToUtc, timeToMinutes, todayLocal } from "@/lib/time";
 import { Flash, PageHeader, StatusBadge, GuestNote } from "@/components/admin/ui";
 import { cn } from "@/lib/format";
 
@@ -14,6 +14,13 @@ type Props = { searchParams: Promise<{ view?: string; date?: string; ok?: string
 
 const HOUR_START = 8;
 const HOUR_END = 20;
+
+/** 8–20 h, extended when an appointment lies outside. */
+function visibleHours(bookings: BookingView[]): [number, number] {
+  const starts = bookings.map((b) => Number(b.localTime.slice(0, 2)));
+  const ends = bookings.map((b) => Math.ceil((timeToMinutes(b.localTime) + b.durationMinutes) / 60));
+  return [Math.min(HOUR_START, ...starts), Math.min(24, Math.max(HOUR_END, ...ends))];
+}
 const PX_PER_MIN = 1.6;
 
 export default async function TerminePage({ searchParams }: Props) {
@@ -34,6 +41,7 @@ export default async function TerminePage({ searchParams }: Props) {
   const step = view === "day" ? 1 : view === "list" ? 30 : 7;
   const link = (params: Record<string, string>) => `/admin/termine?${new URLSearchParams({ view, date: anchor, ...(showCancelled ? { status: "alle" } : {}), ...params })}`;
 
+  const [hourStart, hourEnd] = visibleHours(bookings);
   const dayList = Array.from({ length: days }, (_, i) => addDays(from, i));
 
   return (
@@ -99,15 +107,15 @@ export default async function TerminePage({ searchParams }: Props) {
                   {formatDateShort(d)}
                 </Link>
               ))}
-              <div className="relative" style={{ height: (HOUR_END - HOUR_START) * 60 * PX_PER_MIN }}>
-                {Array.from({ length: HOUR_END - HOUR_START }, (_, i) => (
+              <div className="relative" style={{ height: (hourEnd - hourStart) * 60 * PX_PER_MIN }}>
+                {Array.from({ length: hourEnd - hourStart }, (_, i) => (
                   <span key={i} className="absolute right-2 -translate-y-1/2 text-[0.7rem] text-muted" style={{ top: i * 60 * PX_PER_MIN }}>
-                    {i > 0 ? `${HOUR_START + i}:00` : ""}
+                    {i > 0 ? `${hourStart + i}:00` : ""}
                   </span>
                 ))}
               </div>
               {dayList.map((d) => (
-                <DayColumn key={d} date={d} bookings={bookings.filter((b) => b.localDate === d)} />
+                <DayColumn key={d} date={d} hours={[hourStart, hourEnd]} bookings={bookings.filter((b) => b.localDate === d)} />
               ))}
             </div>
           </div>
@@ -120,15 +128,15 @@ export default async function TerminePage({ searchParams }: Props) {
   );
 }
 
-function DayColumn({ date, bookings }: { date: string; bookings: BookingView[] }) {
+function DayColumn({ date, bookings, hours: [hourStart, hourEnd] }: { date: string; bookings: BookingView[]; hours: [number, number] }) {
   return (
-    <div className="relative border-l border-line" style={{ height: (HOUR_END - HOUR_START) * 60 * PX_PER_MIN }} aria-label={formatDateLong(date)}>
-      {Array.from({ length: HOUR_END - HOUR_START }, (_, i) => (
+    <div className="relative border-l border-line" style={{ height: (hourEnd - hourStart) * 60 * PX_PER_MIN }} aria-label={formatDateLong(date)}>
+      {Array.from({ length: hourEnd - hourStart }, (_, i) => (
         <div key={i} className="absolute inset-x-0 border-t border-line/60" style={{ top: i * 60 * PX_PER_MIN }} />
       ))}
       {bookings.map((b) => {
         const [h, m] = b.localTime.split(":").map(Number);
-        const top = ((h - HOUR_START) * 60 + m) * PX_PER_MIN;
+        const top = ((h - hourStart) * 60 + m) * PX_PER_MIN;
         const height = Math.max(b.durationMinutes * PX_PER_MIN - 2, 22);
         return (
           <Link

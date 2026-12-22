@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { audit } from "@/lib/audit";
+import { isPhone } from "@/lib/format";
 import { isLocalDate } from "@/lib/time";
 import { bool, done, int, optStr, str } from "./_helpers";
 
@@ -30,6 +31,10 @@ function lines(v: string) {
 
 export async function saveSettingsAction(fd: FormData) {
   const admin = await requireAdmin();
+  for (const [key, label] of [["name", "Name"], ["street", "Straße"], ["postalCode", "PLZ"], ["city", "Ort"]]) {
+    if (!str(fd, key)) done(BACK, { error: `${label} darf nicht leer sein.` });
+  }
+  if (!isPhone(str(fd, "phone"))) done(BACK, { error: "Bitte eine gültige Telefonnummer angeben." });
   const walkInHours = lines(str(fd, "walkInHours")).map(([days, hours]) => ({ days, hours: hours ?? "" }));
   const socialLinks = lines(str(fd, "socialLinks")).map(([network, label, url]) => ({
     network: (network ?? "").toLowerCase(),
@@ -64,7 +69,7 @@ export async function saveSettingsAction(fd: FormData) {
        loyalty_auto_stamp_on_complete=$25, loyalty_physical_mode=$26, updated_at=now()
      where id = 1`,
     [
-      str(fd, "name") || "HANI BARBERSHOP",
+      str(fd, "name"),
       str(fd, "street"),
       str(fd, "postalCode"),
       str(fd, "city"),

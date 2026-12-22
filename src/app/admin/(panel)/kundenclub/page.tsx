@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { searchAccounts } from "@/lib/loyalty/service";
 import { getSettings } from "@/lib/settings";
 import { Flash, PageHeader, Panel } from "@/components/admin/ui";
+import { KeepForm } from "@/components/admin/KeepForm";
 import { createMemberAction } from "../../actions/loyalty";
 
 export const metadata: Metadata = { title: "Kundenclub" };
@@ -50,7 +51,7 @@ export default async function AdminLoyalty({ searchParams }: Props) {
           </ul>
         </Panel>
         <Panel title="Neue Kundenkarte">
-          <form action={createMemberAction} className="grid gap-3">
+          <KeepForm error={sp.error} action={createMemberAction} className="grid gap-3">
             <div>
               <label htmlFor="fullName" className="label">
                 Name
@@ -73,7 +74,7 @@ export default async function AdminLoyalty({ searchParams }: Props) {
             <div>
               <button className="btn btn-primary btn-sm">Karte anlegen</button>
             </div>
-          </form>
+          </KeepForm>
         </Panel>
       </div>
     </>

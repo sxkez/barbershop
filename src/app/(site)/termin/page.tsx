@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { getDb } from "@/lib/db";
 import { listServices } from "@/lib/catalog";
-import { getSettings } from "@/lib/settings";
+import { bookingMonths, getSettings } from "@/lib/settings";
 import { BookingWizard } from "@/components/booking/BookingWizard";
-import { publicPrice } from "@/lib/format";
-import { formatDateLong, todayLocal } from "@/lib/time";
+import { publicPrice, telHref } from "@/lib/format";
+import { formatDateLong } from "@/lib/time";
 
 export const metadata: Metadata = {
   title: "Termin buchen",
@@ -29,8 +29,7 @@ export default async function TerminPage({ searchParams }: Props) {
       priceLabel: publicPrice(s),
       isPackage: s.isPackage,
     }));
-  const today = todayLocal(new Date(), settings.timezone);
-  const startMonth = (settings.scheduling.bookingStartDate > today ? settings.scheduling.bookingStartDate : today).slice(0, 7);
+  const months = bookingMonths(settings.scheduling, new Date());
 
   return (
     <div className="container-page pt-10 md:pt-16">
@@ -48,14 +47,20 @@ export default async function TerminPage({ searchParams }: Props) {
           <BookingWizard
             services={bookable}
             initialServiceSlug={leistung ?? null}
-            startMonth={startMonth}
+            startMonth={months.first}
+            endMonth={months.last}
             phone={settings.phone}
             loyaltyEnabled={settings.loyaltyEnabled}
           />
         ) : (
           <div className="card p-8 text-center">
             <p className="font-semibold">Die Online-Buchung ist gerade nicht verfügbar.</p>
-            <p className="mt-2 text-muted">Ruf uns gern an: {settings.phone}</p>
+            <p className="mt-2 text-muted">
+              Ruf uns gern an:{" "}
+              <a href={telHref(settings.phone)} className="text-fg">
+                {settings.phone}
+              </a>
+            </p>
           </div>
         )}
       </div>

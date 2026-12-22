@@ -6,10 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, Menu, Phone, X } from "lucide-react";
 import { Logo } from "./Logo";
-import { NAV } from "./nav";
+import { navItems } from "./nav";
 import { cn, telHref } from "@/lib/format";
 
-export function Header({ phone }: { phone: string }) {
+export function Header({ phone, clubEnabled }: { phone: string; clubEnabled: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -35,7 +35,8 @@ export function Header({ phone }: { phone: string }) {
   }, [open]);
 
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
-  const links = NAV.filter((n) => n.href !== "/termin");
+  const nav = navItems(clubEnabled);
+  const links = nav.filter((n) => n.href !== "/termin");
 
   return (
     <header
@@ -108,10 +109,11 @@ export function Header({ phone }: { phone: string }) {
           </div>
           <nav aria-label="Mobile Navigation" className="container-page mt-6 flex-1 overflow-y-auto">
             <ul className="space-y-1">
-              {NAV.map((n) => (
+              {nav.map((n) => (
                 <li key={n.href}>
                   <Link
                     href={n.href}
+                    onClick={() => setOpen(false)}
                     aria-current={isActive(n.href) ? "page" : undefined}
                     className={cn(
                       "display flex items-center justify-between rounded-xl px-3 py-3.5 text-2xl",
@@ -126,7 +128,7 @@ export function Header({ phone }: { phone: string }) {
             </ul>
           </nav>
           <div className="container-page grid gap-3 py-6">
-            <Link href="/termin" className="btn btn-primary w-full">
+            <Link href="/termin" className="btn btn-primary w-full" onClick={() => setOpen(false)}>
               <CalendarDays className="size-5" aria-hidden /> Termin buchen
             </Link>
             <a href={telHref(phone)} className="btn btn-ghost w-full">

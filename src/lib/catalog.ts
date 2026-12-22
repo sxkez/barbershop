@@ -1,4 +1,4 @@
-import type { Queryable } from "@/lib/db/types";
+import type { Db, Queryable } from "@/lib/db/types";
 
 export type Service = {
   id: string;
@@ -160,4 +160,23 @@ export async function listProductCategories(q: Queryable): Promise<Category[]> {
 
 export function productTitle(p: Pick<Product, "brand" | "name">) {
   return p.brand && !p.name.toLowerCase().startsWith(p.brand.toLowerCase()) ? `${p.brand} ${p.name}` : p.name;
+}
+
+/**
+ * Moves an entry one place up or down in the displayed order. Lists are grouped by
+ * category, so entries only swap with a neighbour from the same category.
+ */
+export async function moveItem(db: Db, table: "services" | "products", id: string, dir: "up" | "down") {
+  const categories = table === "services" ? "service_categories" : "product_categories";
+  const rows = await db.query<{ id: string; category_id: string | null }>(
+    `select t.id, t.category_id from ${table} t left join ${categories} c on c.id = t.category_id
+      order by coalesce(c.sort_order, 99), t.sort_order, t.name`,
+  );
+  const i = rows.findIndex((r) => r.id === id);
+  const j = dir === "up" ? i - 1 : i + 1;
+  if (i < 0 || j < 0 || j >= rows.length || rows[i].category_id !== rows[j].category_id) return;
+  [rows[i], rows[j]] = [rows[j], rows[i]];
+  await db.tx(async (q) => {
+    for (let k = 0; k < rows.length; k++) await q.query(`update ${table} set sort_order = $2 where id = $1`, [rows[k].id, (k + 1) * 10]);
+  });
 }

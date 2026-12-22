@@ -23,6 +23,7 @@ export function Calendar({
   selected,
   loading,
   minMonth,
+  maxMonth,
   onMonthChange,
   onSelect,
 }: {
@@ -31,6 +32,7 @@ export function Calendar({
   selected: string | null;
   loading: boolean;
   minMonth: string;
+  maxMonth: string;
   onMonthChange: (m: string) => void;
   onSelect: (d: string) => void;
 }) {
@@ -59,7 +61,13 @@ export function Calendar({
         <p className="text-lg font-bold capitalize" aria-live="polite">
           {monthLabel(month)}
         </p>
-        <button type="button" className="btn btn-ghost size-11 p-0" onClick={() => onMonthChange(shiftMonth(month, 1))} aria-label="Nächster Monat">
+        <button
+          type="button"
+          className="btn btn-ghost size-11 p-0"
+          onClick={() => onMonthChange(shiftMonth(month, 1))}
+          disabled={month >= maxMonth}
+          aria-label="Nächster Monat"
+        >
           <ChevronRight className="size-5" aria-hidden />
         </button>
       </div>

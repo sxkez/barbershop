@@ -98,3 +98,30 @@ export function Toggle({ name, label, defaultChecked, hint }: { name: string; la
     </label>
   );
 }
+
+export const ACTOR_LABEL: Record<string, string> = { admin: "Admin", customer: "Kunde", system: "System" };
+export const ACTION_LABEL: Record<string, string> = {
+  "booking.created": "Termin gebucht",
+  "booking.confirmed": "Wieder bestätigt",
+  "booking.cancelled": "Termin storniert",
+  "booking.completed": "Als erledigt markiert",
+  "booking.no_show": "Nicht erschienen",
+  "booking.rescheduled": "Termin verschoben",
+  "loyalty.account_created": "Kundenkarte angelegt",
+  "loyalty.stamp": "Stempel vergeben",
+  "loyalty.correction": "Stempel korrigiert",
+  "loyalty.redemption": "Belohnung eingelöst",
+  "loyalty.migration": "Papierkarte übertragen",
+  "admin.login": "Anmeldung",
+  "settings.updated": "Einstellungen geändert",
+  "availability.rules_saved": "Buchungszeiten geändert",
+  "availability.exception_added": "Ausnahme hinzugefügt",
+  "availability.exception_deleted": "Ausnahme gelöscht",
+  "service.created": "Leistung angelegt",
+  "service.updated": "Leistung geändert",
+  "service.archived": "Leistung archiviert",
+  "service.restored": "Leistung wiederhergestellt",
+  "product.created": "Produkt angelegt",
+  "product.updated": "Produkt geändert",
+  "product.visibility_toggled": "Produkt ein-/ausgeblendet",
+};

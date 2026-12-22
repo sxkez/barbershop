@@ -12,6 +12,7 @@ import {
   type SchedulingContext,
   type Slot,
 } from "./availability";
+import { isUuid } from "@/lib/format";
 
 export type BookingStatus = "confirmed" | "cancelled" | "completed" | "no_show";
 
@@ -77,7 +78,7 @@ export type BookingView = {
 
 /** A service can be booked online only when it is active, enabled and fully configured. */
 export async function getBookableService(q: Queryable, serviceId: string): Promise<BookableService | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(serviceId)) return null;
+  if (!isUuid(serviceId)) return null;
   const rows = await q.query<Record<string, unknown>>(
     `select id, slug, name, duration_minutes, price_cents, price_published
        from services
@@ -420,10 +421,16 @@ export function canCustomerChange(booking: BookingView, settings: BusinessSettin
   return booking.startsAt.getTime() - now.getTime() >= settings.cancellationNoticeMinutes * 60_000;
 }
 
+function assertStillConfirmed(booking: BookingView) {
+  if (booking.status === "cancelled") throw new BookingError("INVALID_STATE", "Dieser Termin ist bereits storniert.");
+  if (booking.status !== "confirmed") throw new BookingError("INVALID_STATE", "Dieser Termin ist bereits abgeschlossen.");
+}
+
 export async function cancelBookingByToken(db: Db, token: string, now: Date, reason?: string) {
   const booking = await getBookingByToken(db, token, now);
   if (!booking) throw new BookingError("NOT_FOUND", "Termin nicht gefunden oder Link abgelaufen.");
   const settings = await getSettings(db);
+  assertStillConfirmed(booking);
   if (!canCustomerChange(booking, settings, now)) {
     throw new BookingError("TOO_LATE", "Dieser Termin kann online nicht mehr storniert werden. Bitte ruf uns an.");
   }
@@ -463,9 +470,11 @@ async function moveBooking(db: Db, booking: BookingView, date: LocalDate, time: 
     try {
       await db.tx(async (q) => {
         const rows = await q.query(
-          `update bookings set starts_at = $2, ends_at = $3, barber_id = $4, manage_token_expires_at = $3, updated_at = $5
+          `update bookings set starts_at = $2, ends_at = $3, barber_id = $4, manage_token_expires_at = $3, updated_at = $5,
+                  duration_minutes = $6
             where id = $1 and status = 'confirmed' returning id`,
-          [booking.id, startsAt.toISOString(), endsAt.toISOString(), barberId, now.toISOString()],
+          // the service may have been given a new duration since the booking was made
+          [booking.id, startsAt.toISOString(), endsAt.toISOString(), barberId, now.toISOString(), (endsAt.getTime() - startsAt.getTime()) / 60_000],
         );
         if (!rows[0]) throw new BookingError("INVALID_STATE", "Nur bestätigte Termine können verschoben werden.");
         await audit(q, actor, "booking.rescheduled", "booking", booking.id, {
@@ -486,6 +495,7 @@ export async function rescheduleBookingByToken(db: Db, token: string, date: Loca
   const booking = await getBookingByToken(db, token, now);
   if (!booking) throw new BookingError("NOT_FOUND", "Termin nicht gefunden oder Link abgelaufen.");
   const settings = await getSettings(db);
+  assertStillConfirmed(booking);
   if (!canCustomerChange(booking, settings, now)) {
     throw new BookingError("TOO_LATE", "Dieser Termin kann online nicht mehr verschoben werden. Bitte ruf uns an.");
   }

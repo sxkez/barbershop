@@ -6,7 +6,10 @@ import { ArrowLeft } from "lucide-react";
 import { getDb } from "@/lib/db";
 import { getProduct, listProductCategories, type Product } from "@/lib/catalog";
 import { Field, Flash, PageHeader, Panel, Toggle } from "@/components/admin/ui";
+import { ImageInput } from "@/components/admin/ImageInput";
+import { KeepForm } from "@/components/admin/KeepForm";
 import { saveProductAction } from "../../../actions/catalog";
+import { isUuid } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Produkt bearbeiten" };
 
@@ -17,7 +20,7 @@ export default async function EditProduct({ params, searchParams }: Props) {
   const sp = await searchParams;
   const db = await getDb();
   const isNew = id === "neu";
-  if (!isNew && !/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!isNew && !isUuid(id)) notFound();
   const product: Partial<Product> | null = isNew ? { visible: true, brand: "Bandido" } : await getProduct(db, id);
   if (!product) notFound();
   const categories = await listProductCategories(db);
@@ -29,7 +32,7 @@ export default async function EditProduct({ params, searchParams }: Props) {
       </Link>
       <PageHeader title={isNew ? "Neues Produkt" : (product.name ?? "")} description={product.photoNote ? `Foto: ${product.photoNote}` : undefined} />
       <Flash ok={sp.ok} error={sp.error} />
-      <form action={saveProductAction} className="grid max-w-5xl gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <KeepForm error={sp.error} action={saveProductAction} className="grid max-w-5xl gap-6 lg:grid-cols-[1.4fr_1fr]">
         {!isNew && <input type="hidden" name="id" value={id} />}
         <Panel title="Angaben">
           <p className="mb-4 text-xs text-muted">Nur bestätigte Angaben eintragen (z. B. vom Etikett). Leere Felder werden auf der Website nicht angezeigt.</p>
@@ -74,8 +77,8 @@ export default async function EditProduct({ params, searchParams }: Props) {
             <div className="product-stage relative mb-4 aspect-square overflow-hidden rounded-xl">
               {product.imagePath && <Image src={product.imagePath} alt="" fill sizes="320px" className="object-contain p-6" />}
             </div>
-            <Field label="Neues Foto hochladen" name="image" hint="JPG, PNG oder WebP, max. 5 MB. Freigestellte PNG/WebP sehen am besten aus.">
-              <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" className="field" />
+            <Field label="Neues Foto hochladen" name="image" hint="JPG, PNG oder WebP. Große Fotos werden automatisch verkleinert. Freigestellte PNG/WebP sehen am besten aus.">
+              <ImageInput />
             </Field>
             <div className="mt-4">
               <Field label="Bildbeschreibung (Alt-Text)" name="imageAlt">
@@ -92,7 +95,7 @@ export default async function EditProduct({ params, searchParams }: Props) {
           </Panel>
           <button className="btn btn-primary w-full">Speichern</button>
         </div>
-      </form>
+      </KeepForm>
     </>
   );
 }

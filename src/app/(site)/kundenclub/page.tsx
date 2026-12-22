@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { notFound } from "next/navigation";
 import { Gift, QrCode, ShieldCheck, Stamp } from "lucide-react";
 import { getDb } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
@@ -16,6 +17,7 @@ export const metadata: Metadata = {
 
 export default async function KundenclubPage() {
   const settings = await getSettings(await getDb());
+  if (!settings.loyaltyEnabled) notFound();
   const n = settings.loyaltyStampsRequired;
   return (
     <div className="container-page pt-14 md:pt-20">

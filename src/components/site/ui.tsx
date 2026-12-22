@@ -106,9 +106,9 @@ export function ServiceRow({ service }: { service: Service }) {
           {(service.description || service.includes) && " · "}ca. {service.durationMinutes} Min.
         </p>
       </div>
-      <p className={cn("shrink-0 text-right font-bold", service.pricePublished ? "text-blue-soft" : "text-sm font-semibold text-muted")}>
-        {publicPrice(service)}
-      </p>
+      {/* phones: price above the button, otherwise next to it */}
+      <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-4">
+        <p className={cn("text-right font-bold", service.pricePublished ? "text-blue-soft" : "text-sm font-semibold text-muted")}>{publicPrice(service)}</p>
       {service.onlineBookable ? (
         <Link href={`/termin?leistung=${service.slug}`} className="btn btn-ghost btn-sm shrink-0" aria-label={`${service.name} online buchen`}>
           Buchen
@@ -116,6 +116,7 @@ export function ServiceRow({ service }: { service: Service }) {
       ) : (
         <span className="hidden w-[76px] shrink-0 text-center text-xs text-muted sm:block">vor Ort</span>
       )}
+      </div>
     </li>
   );
 }

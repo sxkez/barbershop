@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getDb } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { Field, Flash, PageHeader, Panel, Toggle } from "@/components/admin/ui";
+import { KeepForm } from "@/components/admin/KeepForm";
 import { saveSettingsAction } from "../../actions/settings";
 
 export const metadata: Metadata = { title: "Einstellungen" };
@@ -17,25 +18,25 @@ export default async function SettingsPage({ searchParams }: Props) {
     <>
       <PageHeader title="Einstellungen" description="Kontaktdaten, Öffnungszeiten, Buchungsregeln und Kundenclub." />
       <Flash ok={sp.ok} error={sp.error} />
-      <form action={saveSettingsAction} className="grid max-w-5xl gap-6 lg:grid-cols-2">
+      <KeepForm error={sp.error} action={saveSettingsAction} className="grid max-w-5xl gap-6 lg:grid-cols-2">
         <Panel title="Geschäft & Kontakt">
           <div className="grid gap-4">
             <Field label="Name" name="name">
-              <input id="name" name="name" defaultValue={s.name} className="field" />
+              <input id="name" name="name" required defaultValue={s.name} className="field" />
             </Field>
             <Field label="Straße" name="street">
-              <input id="street" name="street" defaultValue={s.street} className="field" />
+              <input id="street" name="street" required defaultValue={s.street} className="field" />
             </Field>
             <div className="grid grid-cols-[110px_1fr] gap-3">
               <Field label="PLZ" name="postalCode">
-                <input id="postalCode" name="postalCode" defaultValue={s.postalCode} className="field" />
+                <input id="postalCode" name="postalCode" required defaultValue={s.postalCode} className="field" />
               </Field>
               <Field label="Ort" name="city">
-                <input id="city" name="city" defaultValue={s.city} className="field" />
+                <input id="city" name="city" required defaultValue={s.city} className="field" />
               </Field>
             </div>
             <Field label="Telefon" name="phone">
-              <input id="phone" name="phone" defaultValue={s.phone} className="field" />
+              <input id="phone" name="phone" required defaultValue={s.phone} className="field" />
             </Field>
             <Field label="E-Mail (öffentlich, Impressum)" name="email">
               <input id="email" name="email" type="email" defaultValue={s.email ?? ""} className="field" />
@@ -127,7 +128,7 @@ export default async function SettingsPage({ searchParams }: Props) {
         <div className="lg:col-span-2">
           <button className="btn btn-primary">Einstellungen speichern</button>
         </div>
-      </form>
+      </KeepForm>
     </>
   );
 }

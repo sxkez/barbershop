@@ -21,11 +21,18 @@ export function CardLinkForm() {
         }
         setError(null);
         setState("busy");
-        const res = await fetch("/api/kundenclub/link", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, website }),
-        });
+        let res: Response;
+        try {
+          res = await fetch("/api/kundenclub/link", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, website }),
+          });
+        } catch {
+          setError("Keine Verbindung. Bitte prüfe dein Internet und versuche es erneut.");
+          setState("error");
+          return;
+        }
         if (res.ok) setState("sent");
         else {
           const d = await res.json().catch(() => ({}));

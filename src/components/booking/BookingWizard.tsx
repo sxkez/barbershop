@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, CalendarPlus, Check, CircleCheck, Clock, Info, Loader2, MapPin, Scissors, UserPlus } from "lucide-react";
 import { Calendar } from "./Calendar";
-import { cn, telHref } from "@/lib/format";
+import { LoadError } from "./LoadError";
+import { fetchAvailability } from "@/lib/booking/client";
+import { cn, isPhone, telHref } from "@/lib/format";
 import { formatDateLong } from "@/lib/time";
 import { StepIndicator } from "./StepIndicator";
 
@@ -49,12 +51,14 @@ export function BookingWizard({
   services,
   initialServiceSlug,
   startMonth,
+  endMonth,
   phone,
   loyaltyEnabled,
 }: {
   services: WizardService[];
   initialServiceSlug: string | null;
   startMonth: string;
+  endMonth: string;
   phone: string;
   loyaltyEnabled: boolean;
 }) {
@@ -64,6 +68,8 @@ export function BookingWizard({
   const [month, setMonth] = useState(startMonth);
   const [dates, setDates] = useState<string[]>([]);
   const [datesLoading, setDatesLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reload, setReload] = useState(0);
   const [date, setDate] = useState<string | null>(null);
   const [slots, setSlots] = useState<string[] | null>(null);
   const [time, setTime] = useState<string | null>(null);
@@ -81,25 +87,26 @@ export function BookingWizard({
     if (!service) return;
     const ctrl = new AbortController();
     setDatesLoading(true);
-    fetch(`/api/availability?service=${service.id}&month=${month}`, { signal: ctrl.signal })
-      .then((r) => r.json())
-      .then((d) => setDates(d.dates ?? []))
-      .catch(() => {})
-      .finally(() => setDatesLoading(false));
+    setDates([]);
+    setLoadFailed(false);
+    fetchAvailability(service.id, { month }, ctrl.signal)
+      .then(setDates)
+      .catch(() => !ctrl.signal.aborted && setLoadFailed(true))
+      .finally(() => !ctrl.signal.aborted && setDatesLoading(false));
     return () => ctrl.abort();
-  }, [service, month]);
+  }, [service, month, reload]);
 
   // Load slots for the selected date
-  const loadSlots = useCallback(async (svc: WizardService, d: string) => {
-    setSlots(null);
-    const r = await fetch(`/api/availability?service=${svc.id}&date=${d}`);
-    const data = await r.json();
-    setSlots((data.slots ?? []).map((s: { time: string }) => s.time));
-  }, []);
-
   useEffect(() => {
-    if (service && date) loadSlots(service, date);
-  }, [service, date, loadSlots]);
+    if (!service || !date) return;
+    const ctrl = new AbortController();
+    setSlots(null);
+    setLoadFailed(false);
+    fetchAvailability(service.id, { date }, ctrl.signal)
+      .then(setSlots)
+      .catch(() => !ctrl.signal.aborted && setLoadFailed(true));
+    return () => ctrl.abort();
+  }, [service, date, reload]);
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -114,11 +121,13 @@ export function BookingWizard({
     const e: Record<string, string> = {};
     if (details.bookingFor !== "self" && details.guestName.trim().length < 2) e.guestName = "Bitte gib an, für wen der Termin ist.";
     if (details.fullName.trim().length < 2) e.fullName = "Bitte gib deinen Namen an.";
-    if (!/^\+?[0-9 ()/\-]{6,24}$/.test(details.phone.trim())) e.phone = "Bitte gib eine gültige Telefonnummer an.";
+    if (!isPhone(details.phone)) e.phone = "Bitte gib eine gültige Telefonnummer an.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(details.email.trim())) e.email = "Bitte gib eine gültige E-Mail-Adresse an.";
     if (!details.privacy) e.privacy = "Bitte bestätige die Datenschutzhinweise.";
     setErrors(e);
-    return Object.keys(e).length === 0;
+    const first = ["guestName", "fullName", "phone", "email", "privacy"].find((k) => e[k]);
+    if (first) document.getElementById(first)?.focus();
+    return !first;
   };
 
   const submit = async () => {
@@ -145,7 +154,7 @@ export function BookingWizard({
         // slot gone — refresh times and send the customer back to pick another one
         idemKey.current = null;
         setTime(null);
-        await loadSlots(service, date);
+        setReload((n) => n + 1);
         go(2);
       }
       setFormError(data.error ?? "Die Buchung konnte nicht abgeschlossen werden.");
@@ -246,6 +255,7 @@ export function BookingWizard({
               <Calendar
                 month={month}
                 minMonth={startMonth}
+                maxMonth={endMonth}
                 available={dates}
                 selected={date}
                 loading={datesLoading}
@@ -256,11 +266,12 @@ export function BookingWizard({
                   go(2);
                 }}
               />
-              {!datesLoading && dates.length === 0 && (
-                <p className="mt-4 text-sm text-muted">In diesem Monat sind keine Termine frei. Schau gern in den nächsten Monat.</p>
+              {loadFailed && <LoadError onRetry={() => setReload((n) => n + 1)} />}
+              {!datesLoading && !loadFailed && dates.length === 0 && (
+                <p className="mt-4 text-sm text-muted">In diesem Monat sind keine Termine frei.{month < endMonth && " Schau gern in den nächsten Monat."}</p>
               )}
               <p className="mt-4 flex items-start gap-2 text-sm text-muted">
-                <Info className="mt-0.5 size-4 shrink-0" aria-hidden /> Online buchbar: Montag & Dienstag, 10:00 – 19:00 Uhr.
+                <Info className="mt-0.5 size-4 shrink-0" aria-hidden /> Die blau umrandeten Tage sind online buchbar.
               </p>
               <NavRow onBack={() => go(0)} />
             </>
@@ -270,7 +281,9 @@ export function BookingWizard({
             <>
               <StepTitle refEl={headingRef}>Uhrzeit wählen</StepTitle>
               <p className="-mt-3 mb-5 text-muted">{formatDateLong(date)}</p>
-              {slots === null ? (
+              {loadFailed ? (
+                <LoadError onRetry={() => setReload((n) => n + 1)} />
+              ) : slots === null ? (
                 <div className="flex items-center gap-3 text-muted" role="status">
                   <Loader2 className="size-5 animate-spin" aria-hidden /> Freie Zeiten werden geladen …
                 </div>
@@ -435,6 +448,7 @@ export function BookingWizard({
                 <div>
                   <label className="flex cursor-pointer items-start gap-3">
                     <input
+                      id="privacy"
                       type="checkbox"
                       className="mt-1 size-5 accent-blue"
                       checked={details.privacy}
@@ -586,7 +600,8 @@ function ConfirmationView({
         </div>
       </dl>
       <p className="mx-auto mt-6 max-w-md text-sm leading-relaxed text-muted">
-        Stornieren oder verschieben kannst du bis {b.cancellationHours} Stunden vorher über den Link in deiner E-Mail. Danach ruf uns bitte an:{" "}
+        Stornieren oder verschieben kannst du bis {b.cancellationHours} Stunden vorher{" "}
+        {data.emailSent ? "über den Link in deiner E-Mail" : data.manageUrl ? "über „Termin verwalten“ – speichere dir diese Seite am besten als Lesezeichen" : "telefonisch"}. Danach ruf uns bitte an:{" "}
         <a href={telHref(b.phone)} className="text-fg">
           {b.phone}
         </a>

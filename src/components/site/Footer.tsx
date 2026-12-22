@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Clock, MapPin, Navigation, Phone } from "lucide-react";
 import { Logo } from "./Logo";
-import { NAV } from "./nav";
+import { navItems } from "./nav";
 import type { BusinessSettings } from "@/lib/settings";
 import { telHref } from "@/lib/format";
 
@@ -61,7 +61,7 @@ export function Footer({ settings }: { settings: BusinessSettings }) {
         <nav aria-label="Footer">
           <h2 className="eyebrow mb-4">Navigation</h2>
           <ul className="grid grid-cols-2 gap-2 text-sm lg:grid-cols-1">
-            {NAV.map((n) => (
+            {navItems(settings.loyaltyEnabled).map((n) => (
               <li key={n.href}>
                 <Link href={n.href} className="text-fg/80 hover:text-fg">
                   {n.label}

@@ -14,10 +14,11 @@ import {
 } from "@/lib/loyalty/service";
 import { customerFields } from "@/lib/validation";
 import { done, errMsg, int, str } from "./_helpers";
+import { isUuid } from "@/lib/format";
 
 function key(fd: FormData) {
   const k = str(fd, "idempotencyKey");
-  if (!/^[0-9a-f-]{36}$/i.test(k)) throw new LoyaltyError("INVALID", "Formular abgelaufen – bitte Seite neu laden.");
+  if (!isUuid(k)) throw new LoyaltyError("INVALID", "Formular abgelaufen – bitte Seite neu laden.");
   return k;
 }
 

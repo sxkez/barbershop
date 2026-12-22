@@ -5,8 +5,8 @@ import { ArrowLeft, Mail, Phone } from "lucide-react";
 import { getDb } from "@/lib/db";
 import { getBookingById, visitorName } from "@/lib/booking/service";
 import { formatDateLong, formatInstant } from "@/lib/time";
-import { formatPrice, telHref } from "@/lib/format";
-import { Flash, PageHeader, Panel, StatusBadge, STATUS_LABEL } from "@/components/admin/ui";
+import { formatPrice, telHref, isUuid } from "@/lib/format";
+import { ACTION_LABEL, ACTOR_LABEL, Flash, PageHeader, Panel, StatusBadge, STATUS_LABEL } from "@/components/admin/ui";
 import { resendConfirmationAction, rescheduleBookingAction, setBookingStatusAction } from "../../../actions/bookings";
 
 export const metadata: Metadata = { title: "Termin" };
@@ -26,7 +26,7 @@ const NEXT: Record<string, { status: string; label: string; cls: string }[]> = {
 export default async function BookingDetail({ params, searchParams }: Props) {
   const { id } = await params;
   const sp = await searchParams;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const db = await getDb();
   const b = await getBookingById(db, id);
   if (!b) notFound();
@@ -83,7 +83,7 @@ export default async function BookingDetail({ params, searchParams }: Props) {
               {history.map((h, i) => (
                 <li key={i} className="flex justify-between gap-4">
                   <span>
-                    {h.action.replace("booking.", "")} <span className="text-muted">({h.actor_type})</span>
+                    {ACTION_LABEL[h.action] ?? h.action} <span className="text-muted">({ACTOR_LABEL[h.actor_type] ?? h.actor_type})</span>
                   </span>
                   <span className="text-xs text-muted">{formatInstant(new Date(h.created_at))}</span>
                 </li>

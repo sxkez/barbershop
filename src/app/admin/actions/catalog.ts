@@ -5,11 +5,13 @@ import { requireAdmin } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/db/types";
 import { audit } from "@/lib/audit";
-import { isLocalDate, isLocalTime } from "@/lib/time";
+import { moveItem } from "@/lib/catalog";
+import { isUuid } from "@/lib/format";
+import { getSettings } from "@/lib/settings";
+import { listBookings } from "@/lib/booking/service";
+import { addDays, isLocalDate, isLocalTime, localToUtc } from "@/lib/time";
 import { saveImage, UploadError } from "@/lib/storage";
 import { bool, done, errMsg, euroToCents, int, optStr, slugify, str } from "./_helpers";
-
-const UUID = /^[0-9a-f-]{36}$/i;
 
 function revalidatePublic() {
   for (const p of ["/", "/leistungen", "/termin", "/produkte", "/kundenclub", "/kontakt"]) revalidatePath(p);
@@ -18,6 +20,8 @@ function revalidatePublic() {
 // ---------------------------------------------------------------------------
 // Availability
 // ---------------------------------------------------------------------------
+
+const WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
 
 /** Replaces the weekly booking hours. Each weekday may have up to 3 intervals. */
 export async function saveAvailabilityRulesAction(fd: FormData) {
@@ -31,7 +35,7 @@ export async function saveAvailabilityRulesAction(fd: FormData) {
       const end = str(fd, `r${wd}_${i}_end`);
       if (!start && !end) continue;
       if (!isLocalTime(start) || !isLocalTime(end) || end <= start) {
-        done("/admin/verfuegbarkeit", { error: `Ungültige Zeiten am Wochentag ${wd}.` });
+        done("/admin/verfuegbarkeit", { error: `Ungültige Zeiten am ${WEEKDAYS[wd - 1]}.` });
       }
       rows.push({ weekday: wd, start, end });
     }
@@ -67,10 +71,12 @@ export async function addExceptionAction(fd: FormData) {
   if (timed && (!isLocalTime(start) || !isLocalTime(end) || end <= start)) done("/admin/verfuegbarkeit", { error: "Ungültige Uhrzeiten." });
   if ((kind === "extra_open" || kind === "break") && !timed) done("/admin/verfuegbarkeit", { error: "Für Pausen und Zusatzzeiten bitte Uhrzeiten angeben." });
   const db = await getDb();
+  const MAX_DAYS = 366;
   const days: string[] = [];
-  for (let d = new Date(`${date}T00:00:00Z`); d <= new Date(`${dateTo}T00:00:00Z`) && days.length < 62; d.setUTCDate(d.getUTCDate() + 1)) {
+  for (let d = new Date(`${date}T00:00:00Z`); d <= new Date(`${dateTo}T00:00:00Z`) && days.length <= MAX_DAYS; d.setUTCDate(d.getUTCDate() + 1)) {
     days.push(d.toISOString().slice(0, 10));
   }
+  if (days.length > MAX_DAYS) done("/admin/verfuegbarkeit", { error: "Bitte höchstens ein Jahr auf einmal eintragen." });
   await db.tx(async (q) => {
     for (const d of days) {
       await q.query("insert into availability_exceptions (date, kind, start_time, end_time, reason) values ($1, $2, $3, $4, $5)", [
@@ -84,13 +90,22 @@ export async function addExceptionAction(fd: FormData) {
     await audit(q, { type: "admin", id: admin.userId }, "availability.exception_added", "availability_exceptions", null, { date, dateTo, kind, start, end });
   });
   revalidatePublic();
-  done("/admin/verfuegbarkeit", { ok: `${days.length} Ausnahme(n) gespeichert.` });
+  let msg = days.length === 1 ? "Ausnahme gespeichert." : `${days.length} Tage gespeichert.`;
+  if (kind !== "extra_open") {
+    // Existing appointments stay valid — tell the owner, so nobody stands in front of a closed door.
+    const { timezone } = await getSettings(db);
+    const booked = (await listBookings(db, localToUtc(date, 0, timezone), localToUtc(addDays(dateTo, 1), 0, timezone))).filter(
+      (b) => b.status === "confirmed" && (!timed || days.some((d) => b.startsAt < localToUtc(d, end, timezone) && b.endsAt > localToUtc(d, start, timezone))),
+    ).length;
+    if (booked) msg += ` Achtung: In dieser Zeit ${booked === 1 ? "liegt schon 1 Termin" : `liegen schon ${booked} Termine`} – bitte unter „Termine“ prüfen.`;
+  }
+  done("/admin/verfuegbarkeit", { ok: msg });
 }
 
 export async function deleteExceptionAction(fd: FormData) {
   const admin = await requireAdmin();
   const id = str(fd, "id");
-  if (!UUID.test(id)) done("/admin/verfuegbarkeit", { error: "Ungültig." });
+  if (!isUuid(id)) done("/admin/verfuegbarkeit", { error: "Ungültig." });
   const db = await getDb();
   await db.query("delete from availability_exceptions where id = $1", [id]);
   await audit(db, { type: "admin", id: admin.userId }, "availability.exception_deleted", "availability_exceptions", id);
@@ -144,7 +159,7 @@ export async function saveServiceAction(fd: FormData) {
     bool(fd, "isPackage"),
     bool(fd, "featured"),
     bool(fd, "active"),
-    categoryId && UUID.test(categoryId) ? categoryId : null,
+    categoryId && isUuid(categoryId) ? categoryId : null,
   ];
   const db = await getDb();
   let savedId = id;
@@ -189,21 +204,9 @@ export async function archiveServiceAction(fd: FormData) {
   done("/admin/leistungen", { ok: restore ? "Wiederhergestellt." : "Archiviert." });
 }
 
-async function move(table: "services" | "products", id: string, dir: "up" | "down") {
-  const db = await getDb();
-  const rows = await db.query<{ id: string }>(`select id from ${table} order by sort_order, name`);
-  const i = rows.findIndex((r) => r.id === id);
-  const j = dir === "up" ? i - 1 : i + 1;
-  if (i < 0 || j < 0 || j >= rows.length) return;
-  [rows[i], rows[j]] = [rows[j], rows[i]];
-  await db.tx(async (q) => {
-    for (let k = 0; k < rows.length; k++) await q.query(`update ${table} set sort_order = $2 where id = $1`, [rows[k].id, (k + 1) * 10]);
-  });
-}
-
 export async function moveServiceAction(fd: FormData) {
   await requireAdmin();
-  await move("services", str(fd, "id"), str(fd, "dir") === "up" ? "up" : "down");
+  await moveItem(await getDb(), "services", str(fd, "id"), str(fd, "dir") === "up" ? "up" : "down");
   revalidatePublic();
   done("/admin/leistungen", {});
 }
@@ -240,7 +243,7 @@ export async function saveProductAction(fd: FormData) {
     optStr(fd, "imageAlt"),
     bool(fd, "visible"),
     bool(fd, "featured"),
-    categoryId && UUID.test(categoryId) ? categoryId : null,
+    categoryId && isUuid(categoryId) ? categoryId : null,
   ];
   const db = await getDb();
   let savedId = id;
@@ -285,7 +288,7 @@ export async function toggleProductAction(fd: FormData) {
 
 export async function moveProductAction(fd: FormData) {
   await requireAdmin();
-  await move("products", str(fd, "id"), str(fd, "dir") === "up" ? "up" : "down");
+  await moveItem(await getDb(), "products", str(fd, "id"), str(fd, "dir") === "up" ? "up" : "down");
   revalidatePublic();
   done("/admin/produkte", {});
 }

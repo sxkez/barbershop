@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getDb } from "@/lib/db";
 import { listProducts } from "@/lib/catalog";
+import { getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages = ["", "/leistungen", "/termin", "/produkte", "/kundenclub", "/ueber-uns", "/kontakt", "/impressum", "/datenschutz"];
   let products: { slug: string }[] = [];
   try {
-    products = await listProducts(await getDb(), { kind: "product" });
+    const db = await getDb();
+    products = await listProducts(db, { kind: "product" });
+    if (!(await getSettings(db)).loyaltyEnabled) pages.splice(pages.indexOf("/kundenclub"), 1);
   } catch {
     /* database unavailable — static pages only */
   }

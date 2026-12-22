@@ -83,7 +83,7 @@ export default async function ProductPage({ params }: Props) {
       {related.length > 0 && (
         <section className="mt-20" aria-labelledby="related">
           <h2 id="related" className="display mb-6 text-2xl">
-            Mehr aus {product.categoryName}
+            {product.categoryName ? `Mehr aus ${product.categoryName}` : "Weitere Produkte"}
           </h2>
           <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
             {related.map((p) => (

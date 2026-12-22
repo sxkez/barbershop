@@ -11,7 +11,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const settings = await getSettings(await getDb());
   return (
     <>
-      <Header phone={settings.phone} />
+      <Header phone={settings.phone} clubEnabled={settings.loyaltyEnabled} />
       <main id="main" className="pb-20 sm:pb-0">
         {children}
       </main>

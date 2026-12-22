@@ -10,6 +10,7 @@ import { getSettings } from "@/lib/settings";
 import { sendEmail } from "@/lib/email";
 import { bookingCancelledEmail, bookingConfirmationEmail, bookingIcs, bookingRescheduledEmail } from "@/lib/email/templates";
 import { GUEST_NAME_ERROR, customerFields, guestFields, guestNameMissing, toGuest, localDate, localTime } from "@/lib/validation";
+import { todayLocal } from "@/lib/time";
 import { bool, done, errMsg, str } from "./_helpers";
 
 const MAIL_FAILED = " Achtung: Die E-Mail konnte nicht gesendet werden.";
@@ -48,6 +49,7 @@ export async function rescheduleBookingAction(fd: FormData) {
   const back = `/admin/termine/${id}`;
   const parsed = z.object({ date: localDate, time: localTime }).safeParse({ date: str(fd, "date"), time: str(fd, "time") });
   if (!parsed.success) done(back, { error: "Bitte gültiges Datum und Uhrzeit angeben." });
+  if (parsed.data!.date < todayLocal(new Date())) done(back, { error: "Das Datum liegt in der Vergangenheit." });
   let msg = "Termin verschoben.";
   try {
     const db = await getDb();
@@ -105,6 +107,10 @@ export async function createManualBookingAction(fd: FormData) {
   });
   if (!parsed.success) done("/admin/termine/neu", { error: parsed.error.issues[0]?.message ?? "Bitte Eingaben prüfen." });
   const input = parsed.data!;
+  if (input.bookingFor === "self" && input.guestName) {
+    done("/admin/termine/neu", { error: "Du hast einen Namen für Kind/Person eingetragen. Bitte wähle dazu bei „Termin für“ Kind oder Andere Person." });
+  }
+  if (input.date < todayLocal(new Date())) done("/admin/termine/neu", { error: "Das Datum liegt in der Vergangenheit." });
   let id: string;
   let msg = "Termin angelegt.";
   try {

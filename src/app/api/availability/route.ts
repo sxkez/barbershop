@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
       const { slots } = await getDaySlots(db, { serviceId, date, now });
       return json({ date, slots: slots.map((s) => ({ time: s.time })) });
     }
-    if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    if (month && /^2\d{3}-(0[1-9]|1[0-2])$/.test(month)) {
       const { dates } = await getMonthAvailability(db, { serviceId, month, now });
       return json({ month, dates });
     }

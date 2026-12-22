@@ -1,5 +1,6 @@
 import type { Queryable } from "@/lib/db/types";
 import { hmac, safeEqual } from "@/lib/security";
+import { isUuid } from "@/lib/format";
 
 /** Signed, expiring dev-session value: "<expiresAtMs>.<hmac>" */
 export function signDevSession(expiresAt: number, secret: string) {
@@ -22,7 +23,7 @@ export type AdminProfile = { userId: string; email: string; role: "owner" | "adm
 
 /** Server-side authorization: an authenticated user is an admin only with an active admin_profiles row. */
 export async function loadActiveAdmin(q: Queryable, userId: string): Promise<AdminProfile | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(userId)) return null;
+  if (!isUuid(userId)) return null;
   const [row] = await q.query<{ user_id: string; email: string; role: AdminProfile["role"]; display_name: string }>(
     "select user_id, email, role, display_name from admin_profiles where user_id = $1 and active",
     [userId],

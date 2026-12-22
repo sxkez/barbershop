@@ -10,6 +10,7 @@ import { formatInstant } from "@/lib/time";
 import { DigitalCard } from "@/components/site/DigitalCard";
 import { Flash, PageHeader, Panel } from "@/components/admin/ui";
 import { loyaltyAction } from "../../../actions/loyalty";
+import { isUuid } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Kundenkarte" };
 
@@ -32,7 +33,7 @@ function Op({ accountId, op, children }: { accountId: string; op: string; childr
 export default async function AccountPage({ params, searchParams }: Props) {
   const { id } = await params;
   const sp = await searchParams;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const db = await getDb();
   const [account, settings] = await Promise.all([getAccount(db, id), getSettings(db)]);
   if (!account) notFound();

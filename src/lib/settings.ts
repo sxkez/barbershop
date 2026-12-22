@@ -1,5 +1,6 @@
 import type { Queryable } from "@/lib/db/types";
 import type { SchedulingSettings } from "@/lib/booking/availability";
+import { addDays, todayLocal } from "@/lib/time";
 
 export type WalkInHours = { days: string; hours: string }[];
 export type SocialLink = { network: string; label: string; url: string | null };
@@ -75,4 +76,12 @@ export async function getSettings(db: Queryable): Promise<BusinessSettings> {
 
 export function fullAddress(s: Pick<BusinessSettings, "street" | "postalCode" | "city">) {
   return `${s.street}, ${s.postalCode} ${s.city}`;
+}
+
+/** First and last month ("YYYY-MM") the booking calendar can show. */
+export function bookingMonths(s: SchedulingSettings, now: Date): { first: string; last: string } {
+  const today = todayLocal(now, s.timezone);
+  const first = (s.bookingStartDate > today ? s.bookingStartDate : today).slice(0, 7);
+  const last = addDays(today, s.maxAdvanceDays).slice(0, 7);
+  return { first, last: last < first ? first : last };
 }

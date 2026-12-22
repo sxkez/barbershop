@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getDb } from "@/lib/db";
 import { formatInstant } from "@/lib/time";
-import { PageHeader } from "@/components/admin/ui";
+import { ACTION_LABEL, ACTOR_LABEL, PageHeader } from "@/components/admin/ui";
 
 export const metadata: Metadata = { title: "Protokoll" };
 
@@ -26,8 +26,8 @@ export default async function AuditPage() {
             {rows.map((r) => (
               <tr key={r.id}>
                 <td className="whitespace-nowrap px-4 py-2.5 text-xs text-muted">{formatInstant(new Date(r.created_at))}</td>
-                <td className="px-4 py-2.5">{r.actor_type}</td>
-                <td className="px-4 py-2.5 font-mono text-xs">{r.action}</td>
+                <td className="px-4 py-2.5">{ACTOR_LABEL[r.actor_type] ?? r.actor_type}</td>
+                <td className="px-4 py-2.5">{ACTION_LABEL[r.action] ?? r.action}</td>
                 <td className="max-w-md truncate px-4 py-2.5 font-mono text-xs text-muted">{JSON.stringify(r.details)}</td>
               </tr>
             ))}

@@ -42,7 +42,7 @@ export default async function LeistungenPage() {
         </section>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
         {[...groups.entries()].map(([name, list]) => (
           <Reveal key={name}>
             <section className="card h-full p-6 md:p-8" aria-labelledby={`g-${name}`}>

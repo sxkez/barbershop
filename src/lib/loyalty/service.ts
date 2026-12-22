@@ -70,12 +70,15 @@ export async function searchAccounts(q: Queryable, term: string, limit = 20) {
     return rows.map(mapAccount);
   }
   const like = `%${t.toLowerCase().replace(/[%_\\]/g, "\\$&")}%`;
+  // Phone numbers match however they are written: "0179 123", "+49179123", "0179/123"
+  const digits = /^[+\d\s()/-]{4,}$/.test(t) ? t.replace(/\D/g, "").replace(/^(00)?49|^0/, "") : "";
   const rows = await q.query(
     `${ACCOUNT_SELECT}
       where c.anonymized_at is null
-        and (lower(c.full_name) like $1 or lower(c.email) like $1 or c.phone like $1 or a.card_code = upper($2))
+        and (lower(c.full_name) like $1 or lower(c.email) like $1 or c.phone like $1 or a.card_code = upper($2)
+          or ($4 <> '' and regexp_replace(c.phone, '[^0-9]', '', 'g') like '%' || $4 || '%'))
       order by c.full_name limit $3`,
-    [like, t, limit],
+    [like, t, limit, digits],
   );
   return rows.map(mapAccount);
 }
